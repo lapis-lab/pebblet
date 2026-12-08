@@ -2,7 +2,7 @@
 
 点阵纸风格的周计划和待办。按周记录任务、事件、笔记，像在手帐上写一样。
 
-**直接打开 → https://ae0u15.github.io/pebblet/**
+**直接打开 → https://lapis-lab.github.io/pebblet/**
 
 不用注册、不用下载，手机电脑打开就能用。
 
