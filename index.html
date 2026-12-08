@@ -45,7 +45,7 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 .nav{display:flex;align-items:center;gap:6px;margin:20px 0 4px}
 .nav h1{margin:0;font-size:clamp(22px,6vw,30px);line-height:1.15;font-weight:700;flex:1}
 .nav h1 small{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:8px}
-.nav button{width:44px;height:44px;border:1px solid var(--line);background:var(--paper);border-radius:50%;font-size:18px;flex:none}
+.nav button{width:44px;height:44px;border:1px solid var(--line);background:var(--paper);border-radius:50%;font-size:18px;flex:none;display:grid;place-items:center;padding:0;color:var(--ink)}
 .nav .now{width:auto;border-radius:22px;padding:0 14px;font-size:14px}
 .sync{font-size:12px;color:var(--mute);margin:0 0 6px}
 </style>
@@ -56,7 +56,7 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   </div>
   <button class="gear" id="tcats" aria-label="设置" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
-<div class="nav" id="nav"><button id="prev" aria-label="上一页">‹</button><h1 id="title"></h1><button class="now" id="now">回到本周</button><button id="next" aria-label="下一页">›</button></div>
+<div class="nav" id="nav"><button id="prev" aria-label="上一页"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h1 id="title"></h1><button class="now" id="now">回到本周</button><button id="next" aria-label="下一页"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
 <p class="sync" id="sync">保存在这台设备的浏览器里</p>
 
 <style>
@@ -175,7 +175,8 @@ h2{font-size:15px;margin:18px 0 4px}
 .shd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .shd h2{margin:0;flex:1;font-size:22px}
 .shd h2 small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
-.back{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--paper);font-size:20px}
+.chev{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+.back{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--paper);display:grid;place-items:center;padding:0;color:var(--ink)}
 .txt{width:100%;min-height:92px;border:0;border-bottom:1.5px solid var(--ink);background:transparent;font-size:19px;line-height:1.5;padding:8px 2px;resize:vertical}
 .txt:focus{outline:none;border-color:var(--acc)}
 .lb{font-size:13px;color:var(--mute);margin:18px 0 6px}
@@ -498,7 +499,7 @@ function renderSheet(){
   const e=D.mode==='edit'?S.entries.find(i=>i.id===D.id):null;
   if(D.mode==='edit'&&!e){closeSheet();return}
   const [sc,key]=(D.mode==='new'?D.target:e.sc+':'+e.key).split(':');
-  let h=`<div class="shd"><button class="back" data-a="close" aria-label="返回">‹</button><h2>${D.mode==='new'?'新记录':'编辑'}<small>${esc(where(sc,key))}</small></h2></div>`;
+  let h=`<div class="shd"><button class="back" data-a="close" aria-label="返回"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>${D.mode==='new'?'新记录':'编辑'}<small>${esc(where(sc,key))}</small></h2></div>`;
   h+=`<p class="lb">类型</p><div class="chips kinds">${KINDS.map(([k,sy,l])=>chip('kind',k,D.k===k,`${sy} ${l}`)).join('')}</div>`;
   h+=`<p class="lb">内容</p><textarea class="txt" id="stxt" maxlength="200" placeholder="写点什么…" aria-label="内容">${esc(D.t)}</textarea>`;
   h+=`<p class="lb">分类</p><div class="chips">${chip('cat','',!D.cat,'不分类')}${S.cats.map(c=>chip('cat',c.id,D.cat===c.id,`<i style="background:var(--c${c.c})"></i>${esc(c.name)}`)).join('')}</div>`;
@@ -522,7 +523,7 @@ function renderSheet(){
       const nw=shift(monday(anchor(e.sc,e.key)),7);h+=chip('mv','w:'+nw,false,`下周 Inbox ${md(nw)}起`);
       const em=monday(anchor(e.sc,e.key)),wm=D.wk||em,off=Math.round((pd(wm)-pd(em))/6048e5);
       const wl=off===0?'这一周':off===-1?'上一周':off===1?'下一周':`${md(wm)} 那周`;
-      h+=`</div><div style="display:flex;align-items:center;gap:6px;margin:18px 0 6px"><button type="button" class="back" data-a="wk" data-v="-7" aria-label="前一周" style="width:40px;height:40px">‹</button><p class="lb" style="margin:0;flex:1;text-align:center">${wl}的某一天（${md(wm)} – ${md(shift(wm,6))}）</p><button type="button" class="back" data-a="wk" data-v="7" aria-label="后一周" style="width:40px;height:40px">›</button></div>`;
+      h+=`</div><div style="display:flex;align-items:center;gap:6px;margin:18px 0 6px"><button type="button" class="back" data-a="wk" data-v="-7" aria-label="前一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><p class="lb" style="margin:0;flex:1;text-align:center">${wl}的某一天（${md(wm)} – ${md(shift(wm,6))}）</p><button type="button" class="back" data-a="wk" data-v="7" aria-label="后一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>`;
       h+=`<div class="chips">${Array.from({length:7},(_,i)=>shift(wm,i)).filter(x=>!(e.sc==='d'&&x===e.key)).map(x=>chip('mv','d:'+x,false,`周${WK[pd(x).getDay()]} ${md(x)}`)).join('')}${D.pick?'':chip('pick','',false,'自己选日期…','style="color:var(--mute);border-style:dashed"')}</div>`;
       if(D.pick)h+=`<div class="chips" style="align-items:center;margin-top:8px"><input class="sel" type="date" id="mdate" aria-label="迁移到某天"><button type="button" data-a="mgo" id="mgo">移到这天</button></div>`;
     }
