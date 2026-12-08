@@ -99,7 +99,7 @@ ul{list-style:none;margin:0;padding:0}
 .tx em{font-style:normal;font-size:12px;color:var(--mute)}
 .gone .tx{color:var(--mute);text-decoration:line-through}.gone .sg{color:var(--mute)}
 .gone .tx i{opacity:.4}
-.k-note .tx{color:var(--mute)}
+
 .more{flex:none;width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:18px}
 .ed{flex:1;height:40px;border:0;border-bottom:1.5px solid var(--ink);background:transparent;font-size:16px}
 .ed:focus{outline:none}
@@ -516,11 +516,10 @@ function renderSheet(){
       const st=D.k==='task'?[['open','□ 未完成'],['done','☑ 完成'],['cancel','☒ 取消']]:[['open','正常'],['cancel','划掉']];
       h+=`<p class="lb">状态</p><div class="chips">${st.map(([v,l])=>chip('st',v,D.s===v,l)).join('')}</div>`;
       const tw=monday(today());
-      h+=`<p class="lb">迁移（原条目留下 &lt; 或 &gt; 并划掉）</p><div class="chips" style="align-items:center">`;
+      h+=`<p class="lb">迁移</p><div class="chips" style="align-items:center">`;
       if(e.sc==='d')h+=chip('mv','d:'+shift(e.key,1),false,`后一天 ${md(shift(e.key,1))}`);
-      if(!(e.sc==='w'&&e.key===tw))h+=chip('mv','w:'+tw,false,`本周 Inbox ${md(tw)}起`);
-      const pw=shift(monday(anchor(e.sc,e.key)),-7);if(pw!==tw&&!(e.sc==='w'&&e.key===pw))h+=chip('mv','w:'+pw,false,`上周 Inbox ${md(pw)}起`);
-      const nw=shift(monday(anchor(e.sc,e.key)),7);h+=chip('mv','w:'+nw,false,`下周 Inbox ${md(nw)}起`);
+      const pw=shift(monday(anchor(e.sc,e.key)),-7);h+=chip('mv','w:'+pw,false,`前一周 Inbox ${md(pw)}起`);
+      const nw=shift(monday(anchor(e.sc,e.key)),7);h+=chip('mv','w:'+nw,false,`后一周 Inbox ${md(nw)}起`);
       const em=monday(anchor(e.sc,e.key)),wm=D.wk||em,off=Math.round((pd(wm)-pd(em))/6048e5);
       const wl=off===0?'这一周':off===-1?'上一周':off===1?'下一周':`${md(wm)} 那周`;
       h+=`</div><div style="display:flex;align-items:center;gap:6px;margin:18px 0 6px"><button type="button" class="back" data-a="wk" data-v="-7" aria-label="前一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><p class="lb" style="margin:0;flex:1;text-align:center">${wl}的某一天（${md(wm)} – ${md(shift(wm,6))}）</p><button type="button" class="back" data-a="wk" data-v="7" aria-label="后一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>`;
