@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下载 Pebblet · 小粒</title>
+<meta name="description" content="Pebblet · 小粒：点阵纸风格的周计划和待办。网页、Mac、Windows、手机都能用，免费。">
+<meta name="theme-color" content="#f6f0e4">
+<link rel="icon" href="../icon-192.png?v=4">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, friendly, a little handmade
+   IDEA: a page from the dotted notebook itself
+   PICTURE: big dot grid with one slate pebble, the app's own mark
+   COLOUR and TYPE: cream paper, graphite ink, slate pebble; Noto Sans SC
+   LAYOUT: one column; hero, three download cards, steps, small print */
+:root{color-scheme:light dark;--bg:light-dark(#f6f0e4,#15171a);--card:light-dark(#fffdf8,#1e2125);--ink:light-dark(#2e3033,#e8e6e1);--mute:light-dark(#857f72,#8f939a);--dot:light-dark(#d9cfbd,#33373d);--line:light-dark(#e6dcc9,#2d3136);--slate:light-dark(#54687a,#8fa6ba);--on:light-dark(#fffdf8,#15171a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px) 0 0/22px 22px;color:var(--ink);font:16px/1.65 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--slate);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:880px;margin:0 auto;padding:0 max(5vw,18px)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:center;padding:clamp(36px,7vw,80px) 0 28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--mute);margin:0 0 14px}
+h1{margin:0;font-size:clamp(34px,7vw,52px);line-height:1.08;font-weight:900;text-wrap:balance}
+h1 span{color:var(--slate)}
+h1 .nw{display:inline-block;font-weight:inherit}
+.lead{margin:16px 0 22px;font-size:17px;color:var(--mute);max-width:30em}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:14px;font-weight:700;text-decoration:none;border:1.5px solid var(--ink);background:var(--card)}
+.btn.main{background:var(--ink);color:var(--on)}
+.art{aspect-ratio:1;max-width:340px;justify-self:center;width:100%}
+.art svg{width:100%;height:100%;display:block}
+@media(max-width:640px){.hero{grid-template-columns:1fr}.art{max-width:220px;order:-1}}
+</style>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <p class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="9" ry="6.5" fill="currentColor" transform="rotate(-8 12 13)" style="color:var(--slate)"/></svg>Pebblet · 小粒</p>
+    <h1><b class="nw">一周一页，</b><b class="nw"><span>一粒一粒</span>做完。</b></h1>
+    <p class="lead">点阵纸风格的周计划和待办。任务、事件、笔记一行一件事，做不完就迁移到明天。免费，不用注册也能用。</p>
+    <div class="cta">
+      <a class="btn main" href="../">直接在网页上用</a>
+      <a class="btn" href="#get" id="osBtn">下载电脑版</a>
+    </div>
+  </div>
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 300 300">
+      <rect width="300" height="300" rx="56" fill="var(--card)" stroke="var(--line)"/>
+      <g fill="var(--dot)">
+        <circle cx="84" cy="84" r="7"/><circle cx="150" cy="84" r="7"/><circle cx="216" cy="84" r="7"/>
+        <circle cx="84" cy="150" r="7"/><circle cx="150" cy="150" r="7"/><circle cx="216" cy="150" r="7"/>
+        <circle cx="84" cy="216" r="7"/><circle cx="150" cy="216" r="7"/>
+      </g>
+      <path d="M186 214c2-20 22-30 42-26s30 18 24 32-28 20-44 16-24-10-22-22z" fill="var(--slate)"/>
+    </svg>
+  </div>
+</header>
+</div>
+
+<style>
+section{padding:28px 0}
+h2{font-size:clamp(22px,4vw,28px);line-height:1.2;margin:0 0 6px}
+.sub{margin:0 0 18px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card.here{border:2px solid var(--slate)}
+.card h3{margin:0;font-size:19px;display:flex;align-items:center;gap:8px}
+.card h3 small{font-size:12px;font-weight:500;color:var(--on);background:var(--slate);border-radius:10px;padding:1px 8px}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.card .btn{margin-top:auto}
+.card ol{margin:0;padding-left:1.2em;font-size:14px}
+.card li{margin:3px 0}
+.note{font-size:13px;color:var(--mute)}
+code{font-size:12px;background:var(--bg);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+</style>
+<div class="wrap">
+<section id="get">
+  <h2>选你在用的设备</h2>
+  <p class="sub">各个版本的功能都一样。在设置里登录同一个账号，它们之间就会同步。</p>
+  <div class="grid">
+    <article class="card" data-os="mac">
+      <h3>Mac</h3>
+      <p>住在菜单栏里，点一下小石子，从屏幕右边滑出来。</p>
+      <p class="note">macOS 12 以上 · Apple 芯片和 Intel 都可以</p>
+      <a class="btn main" href="https://github.com/lapis-lab/pebblet/releases/download/mac-latest/Pebblet-mac.zip">下载 Mac 版</a>
+    </article>
+    <article class="card" data-os="win">
+      <h3>Windows</h3>
+      <p>住在右下角托盘里，点一下小石子，从屏幕右边滑出来。</p>
+      <p class="note">Windows 10 / 11（64 位）</p>
+      <a class="btn main" href="https://github.com/lapis-lab/pebblet/releases/download/win-latest/Pebblet-windows.zip">下载 Windows 版</a>
+    </article>
+    <article class="card" data-os="phone">
+      <h3>手机 · 平板</h3>
+      <p>不用下载。用浏览器打开网页版，加到主屏幕，就像一个 App。</p>
+      <p class="note">iPhone 和 Android 的步骤稍有不同，<a href="#phone">看这里</a></p>
+      <a class="btn main" href="../">打开网页版</a>
+    </article>
+  </div>
+</section>
+
+<section id="phone">
+  <h2>手机上这样用</h2>
+  <p class="sub">不用去应用商店下载。把网页「加到主屏幕」之后，它就有自己的图标，打开时全屏显示，用起来跟 App 一样。</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <article class="card" data-os="ios">
+      <h3>iPhone · iPad</h3>
+      <ol>
+        <li>用 <b>Safari</b> 打开 <a href="../">lapis-lab.github.io/pebblet</a></li>
+        <li>点屏幕下方的「分享」按钮（方框加向上箭头）</li>
+        <li>往下滑，点「<b>添加到主屏幕</b>」，再点「添加」</li>
+        <li>以后从主屏幕上的小石子图标打开</li>
+      </ol>
+      <p class="note">⚠ 从主屏幕图标打开的，和在 Safari 里打开的，记录是<b>分开存</b>的。挑一个固定用，或者在 ⚙ 设置里登录同步，两边就一样了。</p>
+    </article>
+    <article class="card" data-os="android">
+      <h3>Android</h3>
+      <ol>
+        <li>用 <b>Chrome</b> 打开 <a href="../">lapis-lab.github.io/pebblet</a></li>
+        <li>点右上角的「⋮」菜单</li>
+        <li>点「<b>添加到主屏幕</b>」或「<b>安装应用</b>」，再点「安装」</li>
+        <li>以后从主屏幕上的小石子图标打开</li>
+      </ol>
+      <p class="note">也可能在地址栏下方直接弹出「安装」提示，点它也一样。三星手机自带的「Samsung Internet」浏览器同样可以添加。</p>
+    </article>
+  </div>
+</section>
+
+<section id="install">
+  <h2>第一次打开要多点两下</h2>
+  <p class="sub">Pebblet 是个人做的小工具，还没有向苹果和微软付费签名，所以系统第一次会拦一下。这是正常的，只要点一次。</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <article class="card" data-os="mac">
+      <h3>Mac</h3>
+      <ol>
+        <li>双击下载的 zip，得到 <b>Pebblet</b></li>
+        <li>把它拖进「应用程序」文件夹，双击打开</li>
+        <li>提示「无法验证开发者」时，点「完成」</li>
+        <li>打开「系统设置 → 隐私与安全性」，往下拉，在「已阻止使用 Pebblet」旁边点「仍要打开」，输入开机密码</li>
+        <li>菜单栏出现一颗小石子，就好了</li>
+      </ol>
+      <p class="note">快捷键 ⌥⇧P 呼出 / 收起；右键点小石子有更多设置。</p>
+    </article>
+    <article class="card" data-os="win">
+      <h3>Windows</h3>
+      <ol>
+        <li>右键下载的 zip →「全部解压缩」，得到一个 <b>Pebblet</b> 文件夹</li>
+        <li>把整个文件夹放到你喜欢的位置，比如「文档」，里面的文件不要拆开</li>
+        <li>双击里面的 <b>Pebblet.exe</b></li>
+        <li>出现「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」</li>
+        <li>右下角托盘出现一颗小石子，就好了（可能藏在「^」里）</li>
+      </ol>
+      <p class="note">快捷键 Alt+Shift+P 呼出 / 收起；右键点小石子有更多设置。</p>
+    </article>
+  </div>
+</section>
+</div>
+
+<style>
+.faq{display:grid;gap:8px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 16px}
+summary{cursor:pointer;min-height:52px;display:flex;align-items:center;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;color:var(--mute);font-size:20px}
+details[open] summary::after{content:"–"}
+details p{margin:0 0 14px;color:var(--mute);font-size:15px}
+footer{padding:36px 0 48px;color:var(--mute);font-size:13px;text-align:center}
+footer a{color:var(--slate)}
+</style>
+<div class="wrap">
+<section>
+  <h2>常见问题</h2>
+  <div class="faq">
+    <details><summary>手机上加到主屏幕之后，记录不见了？</summary><p>在 iPhone 上，从主屏幕图标打开的 Pebblet 和在 Safari 里打开的，是两个分开的「本子」，记录不互通。在 ⚙ 设置里登录同步，两边就会一样；或者在原来的地方「导出备份」，再到新地方「导入备份」。</p></details>
+    <details><summary>要钱吗？要注册吗？</summary><p>完全免费。不注册也能用，记录只存在你自己的设备上。想让手机和电脑同步的话，再在 ⚙ 设置里用邮箱注册一个账号。</p></details>
+    <details><summary>我的记录存在哪里？别人能看到吗？</summary><p>不登录的话，记录只存在你这台设备的浏览器或 App 里，不会上传。登录同步后，记录存在 Pebblet 的同步服务器上，每个人只能读写自己的记录，其他用户看不到。换设备、清理浏览器之前，记得在设置里「导出备份」。</p></details>
+    <details><summary>电脑版和网页版有什么不一样？</summary><p>功能完全一样，电脑版里装的就是网页版。区别是电脑版住在菜单栏 / 托盘里，随时一点就出来，不用开浏览器。网页版更新了，电脑版也会自动跟着更新。</p></details>
+    <details><summary>Mac 提示「已损坏，无法打开」怎么办？</summary><p>打开「终端」，粘贴这一行，回车，再打开一次：<br><code>xattr -dr com.apple.quarantine /Applications/Pebblet.app</code><br>这行命令只是去掉「从网上下载、未验证」的标记。只对你信得过的软件这样做。</p></details>
+    <details><summary>Windows 提示缺少 WebView2？</summary><p>Windows 10 / 11 一般自带这个组件。如果提示缺少，按提示去微软官网下载「WebView2 运行库」安装一次就好。</p></details>
+  </div>
+</section>
+<footer>
+  Pebblet · 小粒 · 由 Lapis 制作 · <a href="https://github.com/lapis-lab/pebblet">源代码</a><br>
+  灵感来自 Bullet Journal® 方法，与其官方无关 · 仅限非商业使用（PolyForm Noncommercial 1.0.0）
+</footer>
+</div>
+
+<script>
+{
+  // Highlight the card for the visitor's device and point the top button at it.
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|Android/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) ? 'phone'
+           : /Mac/i.test(ua) ? 'mac' : /Win/i.test(ua) ? 'win' : '';
+  if (os) {
+    document.querySelectorAll('#get [data-os="' + os + '"]').forEach(c => {
+      c.classList.add('here');
+      const h = c.querySelector('h3');
+      const tag = document.createElement('small'); tag.textContent = '你的设备';
+      h.appendChild(tag);
+    });
+    const btn = document.getElementById('osBtn');
+    if (os === 'mac') { btn.textContent = '下载 Mac 版'; btn.href = 'https://github.com/lapis-lab/pebblet/releases/download/mac-latest/Pebblet-mac.zip'; }
+    if (os === 'win') { btn.textContent = '下载 Windows 版'; btn.href = 'https://github.com/lapis-lab/pebblet/releases/download/win-latest/Pebblet-windows.zip'; }
+    if (os === 'phone') {
+      btn.textContent = '怎么加到主屏幕'; btn.href = '#phone';
+      const sub = /Android/i.test(ua) ? 'android' : 'ios';
+      document.querySelectorAll('#phone [data-os="' + sub + '"]').forEach(c => c.classList.add('here'));
+    }
+  }
+}
+</script>
+</body>
+</html>

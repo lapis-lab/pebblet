@@ -6,6 +6,8 @@
 
 **直接打开 → https://lapis-lab.github.io/pebblet/**
 
+**下载电脑版（Mac / Windows）→ https://lapis-lab.github.io/pebblet/download/**
+
 不用注册、不用下载，手机电脑打开就能用。
 
 ## 能做什么
@@ -40,6 +42,8 @@
 - **Android**：用 Chrome 打开 → 右上角菜单 → 添加到主屏幕
 
 加到主屏幕之后，打开方式就跟 App 一样，没网的时候也能用。
+
+注意：在 iPhone 上，从主屏幕图标打开的和在 Safari 里打开的，记录是分开存的。挑一个固定用，或者登录同步。
 
 ## Mac 菜单栏版（测试版）
 
