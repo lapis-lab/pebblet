@@ -80,6 +80,10 @@
 
 需要 Windows 10 或 11（64 位）。
 
+## 支持
+
+Pebblet 免费，以后也会一直免费。如果它帮到了你，可以在 [爱发电](https://afdian.com/a/lapislab) 请我喝杯奶茶 🧋
+
 ## 致谢
 
 灵感来自 Ryder Carroll 的 [Bullet Journal®](https://bulletjournal.com) 方法。Pebblet 是个人做的独立项目，与 Bullet Journal 官方没有关系。

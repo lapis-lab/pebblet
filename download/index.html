@@ -174,10 +174,24 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";margin-left:auto;color:var(--mute);font-size:20px}
 details[open] summary::after{content:"–"}
 details p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.teacard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;background:var(--card);border:1.5px dashed var(--slate);border-radius:22px;padding:24px}
+.cup{font-size:64px;line-height:1}
+@media(max-width:560px){.teacard{grid-template-columns:1fr;text-align:left}.cup{font-size:48px}}
 footer{padding:36px 0 48px;color:var(--mute);font-size:13px;text-align:center}
 footer a{color:var(--slate)}
 </style>
 <div class="wrap">
+<section id="tea">
+  <div class="teacard">
+    <div class="cup" aria-hidden="true">🧋</div>
+    <div>
+      <h2>请小粒喝杯奶茶</h2>
+      <p class="sub" style="margin:4px 0 14px">我要喝红茶玛奇朵去冰三分糖加珍波椰（？<br><small>Pebblet 免费，以后也会一直免费。如果它帮到了你，请我喝一杯，我会继续把它做好。</small></p>
+      <a class="btn main" href="https://afdian.com/a/lapislab" target="_blank" rel="noopener">去爱发电请一杯</a>
+    </div>
+  </div>
+</section>
+
 <section>
   <h2>常见问题</h2>
   <div class="faq">
@@ -190,7 +204,7 @@ footer a{color:var(--slate)}
   </div>
 </section>
 <footer>
-  Pebblet · 小粒 · 由 Lapis 制作 · <a href="https://github.com/lapis-lab/pebblet">源代码</a><br>
+  Pebblet · 小粒 · 由 Lapis 制作 · <a href="https://github.com/lapis-lab/pebblet">源代码</a> · <a href="https://afdian.com/a/lapislab">请喝奶茶</a><br>
   灵感来自 Bullet Journal® 方法，与其官方无关 · 仅限非商业使用（PolyForm Noncommercial 1.0.0）
 </footer>
 </div>

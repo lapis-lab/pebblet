@@ -171,6 +171,7 @@ h2{font-size:15px;margin:18px 0 4px}
 .card.proj{border-color:var(--ink)}
 .newrow{margin-top:12px}
 .dtog{display:block;width:100%;margin-top:18px;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:12px 2px;font-size:14px;color:var(--mute)}.newp{width:100%;height:46px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font-size:15px}
+.tip{margin:18px 0 4px;text-align:center;font-size:13px}.tip a{color:var(--mute);text-decoration:none;border-bottom:1px dashed var(--line)}
 .catrow{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap}
 .catrow input{width:7em;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 10px;font-size:16px}
 .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent}
@@ -356,7 +357,7 @@ function catsPanel(){
   return `<section class="card"><div class="sh"><h3>设置<span>分类和颜色</span></h3><button data-a="ccl" aria-label="关闭">×</button></div>`+
   S.cats.map((c,i)=>`<div class="catrow" data-ci="${i}"><input value="${esc(c.name)}" maxlength="8" data-a="cname" aria-label="分类名">${[0,1,2,3,4,5].map(n=>`<button class="sw" data-a="ccol" data-n="${n}" style="background:var(--c${n})" aria-pressed="${c.c===n}" aria-label="颜色${n+1}"></button>`).join('')}</div>`).join('')+`<div class="sh" style="margin-top:14px"><h3>数据<span>只存在这台设备的浏览器里</span></h3></div>
   <p class="mt" style="padding:0 0 8px;font-size:13px">换手机、清理浏览器之前，记得先导出备份。在新设备上导入同一个文件，就能接着用。</p>
-  <div class="li-add" style="gap:8px"><button type="button" data-a="exp">导出备份</button><label class="impl"><input type="file" accept=".json,application/json" id="imp" hidden>导入备份</label></div>${syncPanel()}</section>`;
+  <div class="li-add" style="gap:8px"><button type="button" data-a="exp">导出备份</button><label class="impl"><input type="file" accept=".json,application/json" id="imp" hidden>导入备份</label></div>${syncPanel()}<p class="tip"><a href="https://afdian.com/a/lapislab" target="_blank" rel="noopener">喜欢的话，请小粒喝杯奶茶 🧋</a></p></section>`;
 }
 
 /* ---- overview: month / year statistics ---- */
