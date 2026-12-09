@@ -7,8 +7,8 @@
 <meta name="description" content="Pebblet · 小粒：点阵纸风格的周计划和待办。按周记录任务、事件、笔记，带月视图、清单和总览。">
 <meta name="theme-color" content="#f8f7f3">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png?v=3">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" href="icon-192.png?v=4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="小粒">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,6 +159,17 @@ h2{font-size:15px;margin:18px 0 4px}
 .cfb h3{margin:0;font-size:18px}.cfb p{margin:0;color:var(--mute);font-size:14px}
 .cfb .go,.cfb .go2{height:48px;font-size:15px;flex:none}
 .cfb .lnk{border:0;background:none;color:var(--acc);height:40px;font-size:14px}
+.dl{display:flex;align-items:baseline;gap:2px;color:var(--c4);cursor:pointer;list-style:none}
+.dl .bang{flex:none;width:40px;text-align:center;font-weight:700;padding:8px 0}
+.dl .dt{flex:1;padding:8px 2px;overflow-wrap:anywhere;font-weight:500}
+.dl em{font-style:normal;font-size:12px;color:var(--mute);padding-right:4px;white-space:nowrap}
+.dl.ok{color:var(--mute)}.dl.ok .dt{text-decoration:line-through}
+@media(max-width:600px){.spread .dl{font-size:13px}.spread .dl .bang{width:24px;padding:5px 0}.spread .dl .dt{padding:5px 1px}.spread .dl em{font-size:11px}}
+.due{font-size:12px;color:var(--mute);white-space:nowrap}.due.soon{color:var(--c4);font-weight:500}
+.pd{flex:none;align-self:center;border:0;background:var(--soft);border-radius:10px;height:30px;padding:0 10px;font-size:12px;color:var(--mute);white-space:nowrap}
+.pd.set{background:none;color:var(--acc)}
+.card.proj{border-color:var(--ink)}
+.newrow{margin-top:12px}.newp{width:100%;height:46px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font-size:15px}
 .catrow{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap}
 .catrow input{width:7em;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 10px;font-size:16px}
 .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent}
@@ -219,7 +230,7 @@ const md=s=>{const d=pd(s);return `${d.getMonth()+1}/${d.getDate()}`};
 const today=()=>ymd(new Date());
 const WK='日一二三四五六';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const DEF=()=>({entries:[],lists:[{id:uid(),name:'书单',items:[]},{id:uid(),name:'影音游',items:[]}],notes:{},
+const DEF=()=>({entries:[],lists:[{id:uid(),name:'书单',items:[]}],notes:{},
   cats:[{id:'study',name:'学习',c:0},{id:'work',name:'工作',c:1},{id:'me',name:'个人',c:2},{id:'info',name:'通知',c:3}]});
 let S=DEF();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.entries))S=v}catch(e){}
@@ -241,7 +252,8 @@ const inScope=(sc,key,d)=>sc==='w'?(d>=key&&d<=shift(key,6)):sc==='m'?d.slice(0,
 function itemHTML(e){
   const c=catOf(e.cat),gone=e.s!=='open';
   const ln=e.k==='plus'?S.lists.find(l=>l.id===e.list):null;
-  const extra=ln?`<em>${esc(ln.name)}</em>`:'';
+  const pj=e.proj?S.lists.find(l=>l.id===e.proj):null;
+  const extra=ln?`<em>${esc(ln.name)}</em>`:pj?`<em>${esc(pj.name)}</em>`:'';
   let h=`<li class="it k-${e.k} ${gone?'gone':''}" data-id="${esc(e.id)}"><button class="sg" data-a="tog" aria-label="${c?esc(c.name)+' · ':''}切换" style="${c&&!gone?`color:var(--c${c.c})`:''}">${sym(e)}</button>`;
   h+=`<div class="tx" data-a="open" role="button" tabindex="0"><span>${esc(e.t)}</span>${extra}</div></li>`;
   return h;
@@ -252,18 +264,40 @@ function sec(title,sub,t,items,cls,extra=''){
 }
 
 let noteOpen=null;
-function cell(title,sub,t,items,cls,d){
+function cell(title,sub,t,items,cls,d,top=''){
   const n=d?S.notes[d]||'':'';
   const nb=d?`<button class="nb ${n?'has':''}" data-a="note" data-d="${d}" aria-label="${md(d)} 心情备注">✎</button>`:'';
   const note=d?(noteOpen===d?`<textarea class="nt" rows="2" data-day="${d}" placeholder="心情 / 备注" aria-label="${md(d)} 心情备注">${esc(n)}</textarea>`:n?`<p class="ntx" data-a="note" data-d="${d}">${esc(n)}</p>`:''):'';
-  return `<section class="sec ${cls}" data-t="${t}" ${d?`id="s-${d}"`:''}><div class="sh"><button class="hb ${tgt()===t?'on':''}" data-a="tgt" data-t="${t}"><b>${title}</b><span>${sub}</span></button>${nb}</div><ul>${items.map(itemHTML).join('')}</ul>${note}</section>`;
+  return `<section class="sec ${cls}" data-t="${t}" ${d?`id="s-${d}"`:''}><div class="sh"><button class="hb ${tgt()===t?'on':''}" data-a="tgt" data-t="${t}"><b>${title}</b><span>${sub}</span></button>${nb}</div><ul>${top}${items.map(itemHTML).join('')}</ul>${note}</section>`;
+}
+/* ---- projects: a list with a due date whose items can be scheduled as tasks ---- */
+const projs=()=>S.lists.filter(l=>l.kind==='proj');
+function syncProj(){ // follow each scheduled item to its latest task and mirror done
+  projs().forEach(l=>l.items.forEach(it=>{
+    if(!it.eid)return;let e=S.entries.find(x=>x.id===it.eid),n=0;
+    while(e&&e.s==='moved'&&e.cp&&n++<50){const c=S.entries.find(x=>x.id===e.cp);if(!c)break;e=c}
+    if(!e||e.s==='moved'){delete it.eid;return}
+    it.eid=e.id;it.done=e.s==='done';it.t=e.t;
+  }));
+}
+const itemDate=it=>{const e=it.eid&&S.entries.find(x=>x.id===it.eid);return e?e:null};
+function dueHTML(d){
+  return projs().filter(l=>l.due===d).map(l=>{const n=l.items.length,k=l.items.filter(i=>i.done).length,ok=n&&k===n;
+    return `<li class="dl ${ok?'ok':''}" data-a="gol" role="button" tabindex="0"><span class="bang">！</span><span class="dt">${esc(l.name)} 截止</span><em>${k}/${n}</em></li>`}).join('');
+}
+function warnHTML(){
+  const T=today();
+  return projs().filter(l=>l.due&&l.due<=shift(T,7)).map(l=>{
+    const un=l.items.filter(i=>!i.done&&!i.eid).length;if(!un)return '';
+    const late=l.due<T;
+    return `<li class="dl" data-a="gol" role="button" tabindex="0"><span class="bang">！</span><span class="dt">${esc(l.name)}：还有 ${un} 项没排</span><em>${late?'已过截止':md(l.due)+' 截止'}</em></li>`}).join('');
 }
 function weekView(){
   const m=monday(cur),T=today(),d0=pd(m);
   $('#title').innerHTML=`${md(m)} – ${md(shift(m,6))}<small>${d0.getFullYear()}年${d0.getMonth()+1}月 · 周记录</small>`;
   $('#now').textContent='回到本周';$('#now').style.visibility=m===monday(T)?'hidden':'visible';
-  const day=i=>{const d=shift(m,i);return cell('周'+WK[pd(d).getDay()],md(d),'d:'+d,list('d',d),d===T?'td':'',d)};
-  return `<div class="spread"><div class="col">${cell('本周 Inbox','',`w:${m}`,list('w',m),'pv')}${day(0)}${day(1)}${day(2)}</div><div class="col">${day(3)}${day(4)}${day(5)}${day(6)}</div></div>`;
+  const day=i=>{const d=shift(m,i);return cell('周'+WK[pd(d).getDay()],md(d),'d:'+d,list('d',d),d===T?'td':'',d,dueHTML(d))};
+  return `<div class="spread"><div class="col">${cell('本周 Inbox','',`w:${m}`,list('w',m),'pv',undefined,m===monday(T)?warnHTML():'')}${day(0)}${day(1)}${day(2)}</div><div class="col">${day(3)}${day(4)}${day(5)}${day(6)}</div></div>`;
 }
 function monthView(){
   const mk=cur.slice(0,7),first=mk+'-01',d0=pd(first),T=today();
@@ -286,15 +320,24 @@ function monthView(){
   return h;
 }
 function listsView(){
-  $('#title').innerHTML=`清单<small>书单、影音游，或者你自己建的</small>`;$('#now').style.visibility='hidden';
-  let h='';
-  S.lists.forEach(l=>{
+  $('#title').innerHTML=`清单<small>项目、书单，或者你自己建的</small>`;$('#now').style.visibility='hidden';
+  const T=today();let h='';
+  projs().forEach(l=>{
+    const n=l.items.length,k=l.items.filter(i=>i.done).length;
+    const soon=l.due&&l.due<=shift(T,7)&&k<n;
+    const its=l.items.slice().sort((a,b)=>a.done-b.done);
+    h+=`<section class="card proj" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${k}/${n}</span></h3>${l.due?`<span class="due ${soon?'soon':''}">截止 ${md(l.due)}</span>`:''}<button data-a="pedit" aria-label="编辑项目">✎</button></div><ul>`;
+    h+=its.map(i=>{const e=itemDate(i);const lab=e?(e.sc==='d'?md(e.key):e.sc==='w'?md(e.key)+' 那周':+e.key.slice(5)+'月'):'排期';
+      return `<li class="it ${i.done?'gone':''}" data-i="${esc(i.id)}"><button class="sg" data-a="ltog" aria-label="勾选">${i.done?SYM.done:SYM.box}</button><div class="tx"><span>${esc(i.t)}</span></div><button class="pd ${e?'set':''}" data-a="psched">${lab}</button><button class="x" data-a="lrm" aria-label="删除">×</button></li>`}).join('');
+    h+=`</ul><form class="li-add" data-a="ladd"><input maxlength="200" placeholder="加一个小任务…" aria-label="添加到${esc(l.name)}"><button>添加</button></form></section>`;
+  });
+  S.lists.filter(l=>l.kind!=='proj').forEach(l=>{
     const its=l.items.slice().sort((a,b)=>a.done-b.done);
     h+=`<section class="card" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${l.items.filter(i=>!i.done).length} 项</span></h3><button data-a="lren" aria-label="重命名">✎</button><button data-a="ldel" aria-label="删除清单">×</button></div><ul>`;
     h+=its.map(i=>`<li class="it ${i.done?'gone':''}" data-i="${esc(i.id)}"><button class="sg" data-a="ltog" aria-label="勾选">${i.done?SYM.done:SYM.box}</button><div class="tx"><span>${esc(i.t)}</span></div><button class="x" data-a="lrm" aria-label="删除">×</button></li>`).join('');
     h+=`</ul><form class="li-add" data-a="ladd"><input maxlength="200" placeholder="加一项…" aria-label="添加到${esc(l.name)}"><button>添加</button></form></section>`;
   });
-  return h+`<form class="li-add" data-a="lnew" style="margin-top:8px"><input maxlength="40" placeholder="新清单名字，比如「想去的地方」" aria-label="新清单"><button>新建</button></form>`;
+  return h+`<div class="newrow"><button type="button" class="newp" data-a="pnew">＋ 新建项目</button></div><form class="li-add" data-a="lnew" style="margin-top:8px"><input maxlength="40" placeholder="新清单名字，比如「想去的地方」" aria-label="新清单"><button>新建清单</button></form>`;
 }
 function catsPanel(){
   return `<section class="card"><div class="sh"><h3>设置<span>分类和颜色</span></h3><button data-a="ccl" aria-label="关闭">×</button></div>`+
@@ -360,6 +403,7 @@ let target='';
 function tgt(){const o=tgtOptions().map(x=>x[0]);if(!o.includes(target)){const t='d:'+today();target=o.includes(t)?t:o[0]}return target}
 
 function render(){
+  syncProj();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
   $('#nav').querySelectorAll('#prev,#next').forEach(b=>b.style.visibility=view==='lists'?'hidden':'visible');
   $('#fab').hidden=view==='lists'||view==='stats';
@@ -484,18 +528,48 @@ function migrate(e,t){
   if(e.sc===sc&&e.key===key)return '没有变化';
   const a=anchor(sc,key),o=anchor(e.sc,e.key);
   e.mv=a<o?'<':'>';e.s='moved';e.to=sc==='d'?md(key):sc==='w'?md(key)+' 那周':key.slice(5)+'月';
-  const cp=uid();e.cp=cp;S.entries.push({id:cp,t:e.t,k:e.k,s:'open',cat:e.cat||'',list:e.list,sc,key,at:Date.now()});
+  const cp=uid();e.cp=cp;S.entries.push({id:cp,t:e.t,k:e.k,s:'open',cat:e.cat||'',list:e.list,proj:e.proj,pi:e.pi,sc,key,at:Date.now()});
   return e.mv==='<'?'已提前':'已延后';
 }
 /* ---- full-screen editor: new entries and editing existing ones ---- */
 let D=null,lastKind='task',lastCat='';
 const where=(sc,key)=>sc==='d'?`周${WK[pd(key).getDay()]} ${md(key)}`:sc==='w'?(key===monday(today())?'本周 Inbox':`${md(key)} 那周 Inbox`):`${+key.slice(5)}月 Inbox`;
-function openNew(t,pick){D={mode:'new',pick:!!pick,t:'',k:lastKind,cat:lastCat,target:t,list:S.lists[0]?.id||''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
+function openNew(t,pick){D={mode:'new',pick:!!pick,t:'',k:lastKind,cat:lastCat,target:t,list:(S.lists.find(l=>l.kind!=='proj')||{}).id||''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
 function openEdit(id){const e=S.entries.find(i=>i.id===id);if(!e)return;D={mode:'edit',id,t:e.t,k:e.k,cat:e.cat||'',s:e.s};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
+function openProj(lid){const l=lid&&S.lists.find(x=>x.id===lid);D={mode:'proj',lid:l?l.id:null,name:l?l.name:'',due:l?l.due||'':''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
+function openSched(lid,iid){D={mode:'sched',lid,iid,wk:monday(today())};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
+function projSheet(){
+  const back=`<button class="back" data-a="close" aria-label="返回"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>`;
+  if(D.mode==='proj'){
+    const T=today(),sun=shift(monday(T),6);
+    let h=`<div class="shd">${back}<h2>${D.lid?'编辑项目':'新建项目'}<small>大任务拆成小任务，各自排到不同的日子</small></h2></div>`;
+    h+=`<p class="lb">项目名</p><input class="txt" id="pname" style="min-height:0;height:52px" maxlength="40" placeholder="比如：A社 応募" value="${esc(D.name)}">`;
+    h+=`<p class="lb">截止日期${D.due?`：${md(D.due)} 周${WK[pd(D.due).getDay()]}`:'（不设也可以）'}</p><div class="chips" style="align-items:center">${chip('pq',sun,D.due===sun,`这周日 ${md(sun)}`)}${chip('pq',shift(sun,7),D.due===shift(sun,7),`下周日 ${md(shift(sun,7))}`)}${D.due?chip('pq','',false,'不设截止'):''}</div>`;
+    h+=`<div class="chips" style="align-items:center;margin-top:8px"><input class="sel" type="date" id="pdue" aria-label="截止日期"><button type="button" data-a="pdset">用这个日期</button></div>`;
+    h+=`<div class="btns"><button class="go2" data-a="close">取消</button><button class="go" data-a="psave">保存</button></div>`;
+    if(D.lid)h+=`<button class="dang" data-a="pdel">删除这个项目</button>`;
+    return h;
+  }
+  const l=S.lists.find(x=>x.id===D.lid),it=l&&l.items.find(x=>x.id===D.iid);if(!it){setTimeout(closeSheet,0);return ''}
+  const wm=D.wk,tw=monday(today()),off=Math.round((pd(wm)-pd(tw))/6048e5);
+  const wl=off===0?'本周':off===-1?'上周':off===1?'下周':`${md(wm)} 那周`;
+  let h=`<div class="shd">${back}<h2>排到哪天<small>${esc(l.name)} · ${esc(it.t)}</small></h2></div>`;
+  h+=`<div style="display:flex;align-items:center;gap:6px;margin:18px 0 6px"><button type="button" class="back" data-a="wk" data-v="-7" aria-label="前一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><p class="lb" style="margin:0;flex:1;text-align:center">${wl}（${md(wm)} – ${md(shift(wm,6))}）</p><button type="button" class="back" data-a="wk" data-v="7" aria-label="后一周" style="width:40px;height:40px"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>`;
+  h+=`<div class="chips">${chip('sday','w:'+wm,false,`${wl} Inbox`)}${Array.from({length:7},(_,i)=>shift(wm,i)).map(x=>chip('sday','d:'+x,false,`周${WK[pd(x).getDay()]} ${md(x)}`)).join('')}${D.pick?'':chip('pick','',false,'自己选日期…','style="color:var(--mute);border-style:dashed"')}</div>`;
+  if(D.pick)h+=`<div class="chips" style="align-items:center;margin-top:8px"><input class="sel" type="date" id="sdue" aria-label="排到某天"><button type="button" data-a="sgo">排到这天</button></div>`;
+  return h;
+}
+function schedTo(t){
+  const l=S.lists.find(x=>x.id===D.lid),it=l&&l.items.find(x=>x.id===D.iid);if(!it)return;
+  const [sc,key]=t.split(':'),id=uid();
+  S.entries.push({id,t:it.t,k:'task',s:it.done?'done':'open',cat:'',proj:l.id,pi:it.id,sc,key,at:Date.now()});
+  it.eid=id;closeSheet();save();toast(`排到了 ${sc==='d'?md(key):where(sc,key)}`);
+}
 function closeSheet(){D=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
 const chip=(a,v,on,label,extra='')=>`<button type="button" data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}" ${extra}>${label}</button>`;
 function renderSheet(){
   if(!D)return;
+  if(D.mode==='proj'||D.mode==='sched'){$('#sin').innerHTML=projSheet();return}
   const e=D.mode==='edit'?S.entries.find(i=>i.id===D.id):null;
   if(D.mode==='edit'&&!e){closeSheet();return}
   const [sc,key]=(D.mode==='new'?D.target:e.sc+':'+e.key).split(':');
@@ -503,7 +577,7 @@ function renderSheet(){
   h+=`<p class="lb">类型</p><div class="chips kinds">${KINDS.map(([k,sy,l])=>chip('kind',k,D.k===k,`${sy} ${l}`)).join('')}</div>`;
   h+=`<p class="lb">内容</p><textarea class="txt" id="stxt" maxlength="200" placeholder="写点什么…" aria-label="内容">${esc(D.t)}</textarea>`;
   h+=`<p class="lb">分类</p><div class="chips">${chip('cat','',!D.cat,'不分类')}${S.cats.map(c=>chip('cat',c.id,D.cat===c.id,`<i style="background:var(--c${c.c})"></i>${esc(c.name)}`)).join('')}</div>`;
-  if(D.k==='plus'&&D.mode==='new')h+=`<p class="lb">同时加进清单</p><div class="chips">${S.lists.map(l=>chip('lst',l.id,D.list===l.id,esc(l.name))).join('')}</div>`;
+  if(D.k==='plus'&&D.mode==='new'&&S.lists.some(l=>l.kind!=='proj'))h+=`<p class="lb">同时加进清单</p><div class="chips">${S.lists.filter(l=>l.kind!=='proj').map(l=>chip('lst',l.id,D.list===l.id,esc(l.name))).join('')}</div>`;
   if(D.mode==='new'){
     const opts=tgtOptions();if(!opts.some(o=>o[0]===D.target))opts.push([D.target,where(sc,key)]);
     if(D.pick)h+=`<p class="lb">放到</p><div class="chips" style="align-items:center"><select class="sel" id="stgt" aria-label="放到哪里">${opts.map(([v,l])=>`<option value="${v}" ${v===D.target?'selected':''}>${esc(l)}</option>`).join('')}</select><input class="sel" type="date" id="sdate" aria-label="其他日期"></div>`;
@@ -537,7 +611,7 @@ function addFromSheet(){
   if(D.k==='plus'){const l=S.lists.find(x=>x.id===D.list);if(l){e.list=l.id;l.items.push({id:uid(),t,done:false})}}
   S.entries.push(e);lastKind=D.k;lastCat=D.cat;target=D.target;D.t='';save();return true;
 }
-$('#sheet').addEventListener('input',ev=>{if(ev.target.id==='stxt'&&D)D.t=ev.target.value;if(ev.target.id==='mdate')ev.target.dispatchEvent(new Event('change',{bubbles:true}))});
+$('#sheet').addEventListener('input',ev=>{if(ev.target.id==='pname'&&D)D.name=ev.target.value;if(ev.target.id==='stxt'&&D)D.t=ev.target.value;if(ev.target.id==='mdate')ev.target.dispatchEvent(new Event('change',{bubbles:true}))});
 $('#sheet').addEventListener('change',ev=>{
   if(!D)return;const t=ev.target;
   if(t.id==='stgt'){D.target=t.value;renderSheet()}
@@ -548,7 +622,15 @@ $('#sheet').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b||!D)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==='close')return closeSheet();
   if(a==='pick'){D.pick=true;renderSheet();return}
-  if(a==='wk'){const e=S.entries.find(i=>i.id===D.id);if(e){D.wk=shift(D.wk||monday(anchor(e.sc,e.key)),+v);renderSheet()}return}
+  if(a==='wk'){if(D.mode==='sched'){D.wk=shift(D.wk,+v);renderSheet();return}const e=S.entries.find(i=>i.id===D.id);if(e){D.wk=shift(D.wk||monday(anchor(e.sc,e.key)),+v);renderSheet()}return}
+  if(a==='pq'){D.due=v;renderSheet();return}
+  if(a==='pdset'){const v2=$('#pdue').value;if(!v2){toast('先选一个日期');try{$('#pdue').showPicker()}catch(_){$('#pdue').focus()}return}D.due=v2;renderSheet();return}
+  if(a==='psave'){const nm=(D.name||'').trim();if(!nm){toast('给项目起个名字吧');$('#pname').focus();return}
+    if(D.lid){const l=S.lists.find(x=>x.id===D.lid);if(l){l.name=nm;l.due=D.due}}else S.lists.unshift({id:uid(),kind:'proj',name:nm,due:D.due,items:[]});
+    closeSheet();save();return}
+  if(a==='pdel'){const l=S.lists.find(x=>x.id===D.lid);if(l){snap();S.entries.forEach(e=>{if(e.proj===l.id){delete e.proj;delete e.pi}});S.lists=S.lists.filter(x=>x!==l);closeSheet();save();toast(`删除了项目「${l.name}」，排好的任务还留着`)}return}
+  if(a==='sday'){schedTo(v);return}
+  if(a==='sgo'){const v2=$('#sdue').value;if(!v2){toast('先选一个日期');try{$('#sdue').showPicker()}catch(_){$('#sdue').focus()}return}schedTo('d:'+v2);return}
   if(a==='kind'){D.k=v;if(D.s&&D.s!=='open'&&D.s!=='moved'&&v!=='task'&&D.s==='done')D.s='open';renderSheet()}
   else if(a==='cat'){D.cat=v;renderSheet()}
   else if(a==='lst'){D.list=v;renderSheet()}
@@ -579,12 +661,16 @@ $('#app').addEventListener('click',ev=>{
   if(a==='ccl'){showCats=false;$('#tcats').setAttribute('aria-pressed',false);render();return}
   if(a==='ccol'){S.cats[+b.closest('[data-ci]').dataset.ci].c=+b.dataset.n;commit();return}
   const L=b.closest('[data-l]');
+  if(a==='pnew'){openProj(null);return}
+  if(a==='gol'){view='lists';window.scrollTo(0,0);render();return}
   if(L){const l=S.lists.find(x=>x.id===L.dataset.l);if(!l)return;
+    if(a==='pedit'){openProj(l.id);return}
     if(a==='ldel'){snap();S.lists=S.lists.filter(x=>x!==l);commit();toast(`删除了清单「${l.name}」`);return}
     if(a==='lren'){const h=L.querySelector('h3');h.innerHTML=`<input class="ed" value="${esc(l.name)}" maxlength="40" data-ren="${esc(l.id)}" aria-label="清单名">`;h.querySelector('input').focus();return}
     const it=l.items.find(x=>x.id===b.closest('[data-i]')?.dataset.i);if(!it)return;
-    if(a==='ltog'){it.done=!it.done;commit()}
-    if(a==='lrm'){snap();l.items=l.items.filter(x=>x!==it);commit();toast('已删除')}
+    if(a==='psched'){const e=itemDate(it);if(e)openEdit(e.id);else openSched(l.id,it.id);return}
+    if(a==='ltog'){const e=l.kind==='proj'&&itemDate(it);if(e){if(e.s==='open'||e.s==='done')e.s=e.s==='open'?'done':'open'}else it.done=!it.done;commit()}
+    if(a==='lrm'){snap();const e=l.kind==='proj'&&itemDate(it);if(e&&e.s==='open')S.entries=S.entries.filter(x=>x!==e);else if(e){delete e.proj;delete e.pi}l.items=l.items.filter(x=>x!==it);commit();toast('已删除')}
     return}
   const h=b.closest('[data-id]'),e=h&&S.entries.find(i=>i.id===h.dataset.id);if(!e)return;
   if(a==='tog'){if(e.k==='task'&&(e.s==='open'||e.s==='done')){e.s=e.s==='open'?'done':'open';commit()}else openEdit(e.id)}
