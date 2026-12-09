@@ -1,5 +1,5 @@
 // Pebblet for Windows — a small tray app around https://lapis-lab.github.io/pebblet/
-// Click the pebble in the tray (or press Alt+Shift+P) and the planner slides in from the right edge.
+// Click the pebble in the tray (or press Alt+Shift+P) and the planner card slides in at the bottom right.
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 using System;
@@ -77,10 +77,17 @@ namespace Pebblet
             set { SetInt("AutoHide", value ? 1 : 0); }
         }
 
-        public static int PanelWidth
+        /// Card size the person dragged to, in 96-dpi pixels; 0 means the default.
+        public static int CardWidth
         {
-            get { return GetInt("Width", 460); }
-            set { SetInt("Width", value); }
+            get { return GetInt("CardWidth", 0); }
+            set { SetInt("CardWidth", value); }
+        }
+
+        public static int CardHeight
+        {
+            get { return GetInt("CardHeight", 0); }
+            set { SetInt("CardHeight", value); }
         }
 
         public static bool RunAtLogin
@@ -130,16 +137,7 @@ namespace Pebblet
             var reload = new ToolStripMenuItem("刷新页面", null, (s, e) => panel.Reload());
             var auto = new ToolStripMenuItem("点别处时自动收起", null, (s, e) => Settings.AutoHide = !Settings.AutoHide);
 
-            var width = new ToolStripMenuItem("宽度");
-            string[] names = { "窄", "中", "宽" };
-            int[] sizes = { 400, 460, 560 };
-            for (int i = 0; i < sizes.Length; i++)
-            {
-                int w = sizes[i];
-                var item = new ToolStripMenuItem(names[i], null, (s, e) => { Settings.PanelWidth = w; panel.ApplyWidth(); });
-                item.Tag = w;
-                width.DropDownItems.Add(item);
-            }
+            var reset = new ToolStripMenuItem("恢复默认大小", null, (s, e) => { Settings.CardWidth = 0; Settings.CardHeight = 0; panel.ApplySize(); });
 
             var login = new ToolStripMenuItem("开机时自动打开", null, (s, e) => Settings.RunAtLogin = !Settings.RunAtLogin);
             var hint = new ToolStripMenuItem("快捷键：Alt+Shift+P") { Enabled = false };
@@ -150,17 +148,12 @@ namespace Pebblet
                 open.Text = panel.IsShown ? "收起" : "打开";
                 auto.Checked = Settings.AutoHide;
                 login.Checked = Settings.RunAtLogin;
-                foreach (ToolStripItem it in width.DropDownItems)
-                {
-                    var mi = it as ToolStripMenuItem;
-                    if (mi != null) mi.Checked = (int)mi.Tag == Settings.PanelWidth;
-                }
             };
 
             menu.Items.AddRange(new ToolStripItem[]
             {
                 open, reload, new ToolStripSeparator(),
-                auto, width, login, new ToolStripSeparator(),
+                auto, reset, login, new ToolStripSeparator(),
                 hint, quit,
             });
             return menu;
@@ -203,10 +196,18 @@ namespace Pebblet
             Text = "Pebblet";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
+            // A thin margin around the page is the frame the person drags to resize the card.
+            Padding = new Padding(5);
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
 
             Deactivate += (s, e) => { if (Settings.AutoHide && IsShown) HidePanel(); };
+            ResizeEnd += (s, e) =>
+            {
+                Settings.CardWidth = (int)Math.Round(Width * 96.0 / DeviceDpi);
+                Settings.CardHeight = (int)Math.Round(Height * 96.0 / DeviceDpi);
+            };
+            MinimumSize = new Size(360, 420);
             anim.Tick += AnimTick;
 
             var unused = Handle; // create the window now so the hotkey can be registered
@@ -241,6 +242,16 @@ namespace Pebblet
         {
             if (m.Msg == 0x0312 && m.WParam.ToInt32() == HotKeyId) Toggle();
             base.WndProc(ref m);
+            if (m.Msg == 0x0084) // WM_NCHITTEST: the card sits bottom-right, so it resizes from its left and top edges
+            {
+                long lp = m.LParam.ToInt64();
+                var pt = PointToClient(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)));
+                int grip = Px(8);
+                bool left = pt.X < grip, top = pt.Y < grip;
+                if (left && top) m.Result = (IntPtr)13;      // HTTOPLEFT
+                else if (left) m.Result = (IntPtr)10;        // HTLEFT
+                else if (top) m.Result = (IntPtr)12;         // HTTOP
+            }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -319,9 +330,13 @@ namespace Pebblet
         Rectangle TargetBounds(bool shown)
         {
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            int w = Px(Settings.PanelWidth), margin = Px(8);
+            int margin = Px(8);
+            int w = Settings.CardWidth > 0 ? Px(Settings.CardWidth) : Px(560);
+            int h = Settings.CardHeight > 0 ? Px(Settings.CardHeight) : area.Height / 2;
+            w = Math.Min(Math.Max(w, Px(360)), area.Width - margin * 2);
+            h = Math.Min(Math.Max(h, Px(420)), area.Height - margin * 2);
             int x = shown ? area.Right - w - margin : area.Right + 2;
-            return new Rectangle(x, area.Top + margin, w, area.Height - margin * 2);
+            return new Rectangle(x, area.Bottom - h - margin, w, h);
         }
 
         public void ShowPanel()
@@ -351,7 +366,7 @@ namespace Pebblet
             else if ((DateTime.Now - lastHidden).TotalMilliseconds > 300) ShowPanel(); // a tray click right after auto-hide just closes it
         }
 
-        public void ApplyWidth()
+        public void ApplySize()
         {
             if (IsShown) Bounds = TargetBounds(true);
         }

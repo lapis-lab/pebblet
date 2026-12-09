@@ -1,5 +1,5 @@
 // Pebblet for Mac — a small menu-bar shell around https://lapis-lab.github.io/pebblet/
-// Click the pebble in the menu bar (or press ⌥⇧P) and the planner slides in from the right edge.
+// Click the pebble in the menu bar (or press ⌥⇧P) and the planner card slides in at the top right.
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 import Cocoa
@@ -15,6 +15,56 @@ final class Panel: NSPanel {
     override var canBecomeMain: Bool { true }
 }
 
+/// A thin invisible strip on the card's edge that resizes the card when dragged.
+final class ResizeHandle: NSView {
+    enum Edge { case left, bottom, corner }
+    let edge: Edge
+    weak var owner: AppDelegate?
+    var startFrame = NSRect.zero
+    var startMouse = NSPoint.zero
+
+    init(edge: Edge, owner: AppDelegate) {
+        self.edge = edge
+        self.owner = owner
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: edge == .bottom ? .resizeUpDown : .resizeLeftRight)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        startFrame = window?.frame ?? .zero
+        startMouse = NSEvent.mouseLocation
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let win = window else { return }
+        let p = NSEvent.mouseLocation
+        let dx = p.x - startMouse.x
+        let dy = p.y - startMouse.y
+        var f = startFrame
+        if edge != .bottom {
+            let w = max(360, startFrame.width - dx)
+            f.origin.x = startFrame.maxX - w
+            f.size.width = w
+        }
+        if edge != .left {
+            let h = max(420, startFrame.height - dy)
+            f.origin.y = startFrame.maxY - h
+            f.size.height = h
+        }
+        win.setFrame(f, display: true)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        owner?.saveSize()
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var statusItem: NSStatusItem!
     var panel: Panel!
@@ -27,9 +77,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         get { UserDefaults.standard.object(forKey: "autoHide") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "autoHide") }
     }
-    var width: CGFloat {
-        let w = UserDefaults.standard.double(forKey: "width")
-        return w > 0 ? CGFloat(w) : 460
+    /// Card size the person dragged to; 0 means the default (560 wide, half the screen tall).
+    var savedWidth: CGFloat { CGFloat(UserDefaults.standard.double(forKey: "cardWidth")) }
+    var savedHeight: CGFloat { CGFloat(UserDefaults.standard.double(forKey: "cardHeight")) }
+
+    func saveSize() {
+        UserDefaults.standard.set(Double(panel.frame.width), forKey: "cardWidth")
+        UserDefaults.standard.set(Double(panel.frame.height), forKey: "cardHeight")
     }
 
     // MARK: launch
@@ -89,17 +143,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         auto.state = autoHide ? .on : .off
         menu.addItem(auto)
 
-        let widthMenu = NSMenu()
-        for (title, w) in [("窄", 400), ("中", 460), ("宽", 560)] {
-            let item = NSMenuItem(title: title, action: #selector(setWidth(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = w
-            item.state = Int(width) == w ? .on : .off
-            widthMenu.addItem(item)
-        }
-        let widthItem = NSMenuItem(title: "宽度", action: nil, keyEquivalent: "")
-        widthItem.submenu = widthMenu
-        menu.addItem(widthItem)
+        let reset = NSMenuItem(title: "恢复默认大小", action: #selector(resetSize), keyEquivalent: "")
+        reset.target = self
+        menu.addItem(reset)
 
         if #available(macOS 13.0, *) {
             let login = NSMenuItem(title: "开机时自动打开", action: #selector(toggleLogin), keyEquivalent: "")
@@ -121,8 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     @objc func toggleAutoHide() { autoHide = !autoHide }
 
-    @objc func setWidth(_ sender: NSMenuItem) {
-        UserDefaults.standard.set(Double(sender.tag), forKey: "width")
+    @objc func resetSize() {
+        UserDefaults.standard.removeObject(forKey: "cardWidth")
+        UserDefaults.standard.removeObject(forKey: "cardHeight")
         if shown { panel.setFrame(frame(shown: true), display: true) }
     }
 
@@ -170,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     // MARK: the side panel
     func setupPanel() {
-        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: width, height: 600),
+        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 600),
                       styleMask: [.borderless],
                       backing: .buffered, defer: false)
         panel.level = .floating
@@ -201,6 +248,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             webView.topAnchor.constraint(equalTo: container.topAnchor),
             webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
+        // Drag handles: the card sits top-right, so it grows from its left and bottom edges.
+        let left = ResizeHandle(edge: .left, owner: self)
+        let bottom = ResizeHandle(edge: .bottom, owner: self)
+        let corner = ResizeHandle(edge: .corner, owner: self)
+        for h in [left, bottom, corner] { container.addSubview(h) }
+        NSLayoutConstraint.activate([
+            left.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            left.topAnchor.constraint(equalTo: container.topAnchor),
+            left.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            left.widthAnchor.constraint(equalToConstant: 6),
+            bottom.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            bottom.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            bottom.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            bottom.heightAnchor.constraint(equalToConstant: 6),
+            corner.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            corner.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            corner.widthAnchor.constraint(equalToConstant: 16),
+            corner.heightAnchor.constraint(equalToConstant: 16),
+        ])
         panel.contentView = container
         webView.load(URLRequest(url: APP_URL))
     }
@@ -211,8 +277,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
         let area = screen.visibleFrame
         let margin: CGFloat = 8
-        let x = shown ? area.maxX - width - margin : area.maxX + 4
-        return NSRect(x: x, y: area.minY + margin, width: width, height: area.height - margin * 2)
+        let w = min(max(savedWidth > 0 ? savedWidth : 560, 360), area.width - margin * 2)
+        let h = min(max(savedHeight > 0 ? savedHeight : area.height / 2, 420), area.height - margin * 2)
+        let x = shown ? area.maxX - w - margin : area.maxX + 4
+        return NSRect(x: x, y: area.maxY - h - margin, width: w, height: h)
     }
 
     @objc func showPanel() {
