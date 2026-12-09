@@ -8,7 +8,7 @@
 
 **下载电脑版（Mac / Windows）→ https://lapis-lab.github.io/pebblet/download/**
 
-不用注册、不用下载，手机电脑打开就能用。
+网页版不用注册、不用下载，手机和电脑的浏览器打开就能用。想在电脑上随时一点就呼出来，可以下载 Mac / Windows 版。
 
 ## 能做什么
 
