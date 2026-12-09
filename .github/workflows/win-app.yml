@@ -1,0 +1,46 @@
+# Builds Pebblet.exe on GitHub's free Windows machine and publishes it on the Releases page.
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "win/**"
+      - ".github/workflows/win-app.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: dotnet build win/Pebblet.csproj -c Release -o out
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Remove-Item out/*.pdb -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force Pebblet | Out-Null
+          Copy-Item out/* Pebblet -Recurse
+          Compress-Archive -Path Pebblet -DestinationPath Pebblet-windows.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pebblet-windows
+          path: Pebblet-windows.zip
+
+      - name: Put it on the Releases page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view win-latest >/dev/null 2>&1; then
+            gh release create win-latest --prerelease --title "Pebblet for Windows（测试版）" \
+              --notes "下载 Pebblet-windows.zip，安装方法见仓库首页 README 的「Windows 托盘版」一节。"
+          fi
+          gh release upload win-latest Pebblet-windows.zip --clobber
