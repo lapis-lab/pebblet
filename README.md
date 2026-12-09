@@ -82,7 +82,7 @@
 
 ## 支持
 
-Pebblet 免费，以后也会一直免费。如果它帮到了你，可以在 [爱发电](https://afdian.com/a/lapislab) 请我喝杯奶茶 🧋
+Pebblet 的基础功能一直免费。如果它帮到了你，可以在 [爱发电](https://afdian.com/a/lapislab) 请我喝杯奶茶 🧋
 
 ## 致谢
 
