@@ -1,5 +1,5 @@
 // Pebblet for Windows — a small tray app around https://lapis-lab.github.io/pebblet/
-// Click the pebble in the tray (or press Alt+Shift+P) and the planner card slides in at the bottom right.
+// Click the pebble in the tray (or press Alt+Shift+P) and the planner card slides in (bottom right by default; drag its top bar to move it).
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 using System;
@@ -90,6 +90,11 @@ namespace Pebblet
             set { SetInt("CardHeight", value); }
         }
 
+        /// Where the person dragged the card to (screen pixels); Moved = 0 means the default corner.
+        public static int Moved { get { return GetInt("Moved", 0); } set { SetInt("Moved", value); } }
+        public static int CardX { get { return GetInt("CardX", 0); } set { SetInt("CardX", value); } }
+        public static int CardY { get { return GetInt("CardY", 0); } set { SetInt("CardY", value); } }
+
         public static bool RunAtLogin
         {
             get
@@ -137,7 +142,7 @@ namespace Pebblet
             var reload = new ToolStripMenuItem("刷新页面", null, (s, e) => panel.Reload());
             var auto = new ToolStripMenuItem("点别处时自动收起", null, (s, e) => Settings.AutoHide = !Settings.AutoHide);
 
-            var reset = new ToolStripMenuItem("恢复默认大小", null, (s, e) => { Settings.CardWidth = 0; Settings.CardHeight = 0; panel.ApplySize(); });
+            var reset = new ToolStripMenuItem("恢复默认大小和位置", null, (s, e) => { Settings.CardWidth = 0; Settings.CardHeight = 0; Settings.Moved = 0; panel.ApplySize(); });
 
             var login = new ToolStripMenuItem("开机时自动打开", null, (s, e) => Settings.RunAtLogin = !Settings.RunAtLogin);
             var hint = new ToolStripMenuItem("快捷键：Alt+Shift+P") { Enabled = false };
@@ -196,14 +201,42 @@ namespace Pebblet
             Text = "Pebblet";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
+            // A slim bar at the top: hold it to move the card around.
+            var bar = new Panel { Dock = DockStyle.Top, Height = Px(14), BackColor = BackColor, Cursor = Cursors.SizeAll };
+            bar.Paint += (s, e) =>
+            {
+                int w = Px(36), h = Px(4), x = (bar.Width - w) / 2, y = (bar.Height - h) / 2;
+                using (var brush = new SolidBrush(Color.FromArgb(214, 210, 200)))
+                    e.Graphics.FillRectangle(brush, x, y, w, h);
+            };
+            bar.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                dragKind = 9; dragStart = Cursor.Position; dragBounds = Bounds; bar.Capture = true;
+            };
+            bar.MouseMove += (s, e) =>
+            {
+                if (dragKind != 9) return;
+                var p = Cursor.Position;
+                Location = new Point(dragBounds.X + p.X - dragStart.X, dragBounds.Y + p.Y - dragStart.Y);
+            };
+            bar.MouseUp += (s, e) =>
+            {
+                if (dragKind != 9) return;
+                dragKind = 0; bar.Capture = false;
+                SavePlace(true);
+            };
+            Controls.Add(bar);
+
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
+            web.BringToFront();
 
             Deactivate += (s, e) => { if (Settings.AutoHide && IsShown) HidePanel(); };
-            // Drag handles: the card sits bottom-right, so it grows from its left and top edges.
-            AddGrip(1, Cursors.SizeWE);   // left edge
-            AddGrip(2, Cursors.SizeNS);   // top edge
-            AddGrip(3, Cursors.SizeNWSE); // top-left corner
+            // Resize handles on the left edge, the bottom edge and the bottom-left corner (top-right stays put).
+            AddGrip(1, Cursors.SizeWE);
+            AddGrip(2, Cursors.SizeNS);
+            AddGrip(3, Cursors.SizeNESW);
             anim.Tick += AnimTick;
 
             var unused = Handle; // create the window now so the hotkey can be registered
@@ -262,7 +295,7 @@ namespace Pebblet
                 if (dragKind != kind) return;
                 var p = Cursor.Position;
                 var b = dragBounds;
-                int right = b.Right, bottom = b.Bottom;
+                int right = b.Right;
                 if (kind != 2)
                 {
                     int w = Math.Max(Px(360), b.Width - (p.X - dragStart.X));
@@ -271,9 +304,7 @@ namespace Pebblet
                 }
                 if (kind != 1)
                 {
-                    int h = Math.Max(Px(420), b.Height - (p.Y - dragStart.Y));
-                    b.Height = h;
-                    b.Y = bottom - h;
+                    b.Height = Math.Max(Px(420), b.Height + (p.Y - dragStart.Y));
                 }
                 Bounds = b;
             };
@@ -284,6 +315,7 @@ namespace Pebblet
                 g.Capture = false;
                 Settings.CardWidth = (int)Math.Round(Width * 96.0 / DeviceDpi);
                 Settings.CardHeight = (int)Math.Round(Height * 96.0 / DeviceDpi);
+                SavePlace(Settings.Moved == 1);
             };
             Controls.Add(g);
             grips.Add(g);
@@ -295,9 +327,10 @@ namespace Pebblet
             foreach (var g in grips)
             {
                 int kind = (int)g.Tag;
-                if (kind == 1) g.SetBounds(0, 0, t, ClientSize.Height);
-                else if (kind == 2) g.SetBounds(0, 0, ClientSize.Width, t);
-                else g.SetBounds(0, 0, t * 2, t * 2);
+                int W = ClientSize.Width, H = ClientSize.Height;
+                if (kind == 1) g.SetBounds(0, 0, t, H);
+                else if (kind == 2) g.SetBounds(0, H - t, W, t);
+                else g.SetBounds(0, H - t * 2, t * 2, t * 2);
                 g.BringToFront();
             }
         }
@@ -381,8 +414,31 @@ namespace Pebblet
 
         int Px(int v) { return (int)Math.Round(v * DeviceDpi / 96.0); }
 
+        void SavePlace(bool moved)
+        {
+            if (!moved) return;
+            Settings.Moved = 1;
+            Settings.CardX = Left;
+            Settings.CardY = Top;
+        }
+
         Rectangle TargetBounds(bool shown)
         {
+            if (Settings.Moved == 1)
+            {
+                // Put the card back where the person left it, if that spot is still on a screen.
+                var spot = new Point(Settings.CardX + Px(40), Settings.CardY + Px(20));
+                foreach (var sc in Screen.AllScreens)
+                {
+                    var wa = sc.WorkingArea;
+                    if (!wa.Contains(spot)) continue;
+                    int mw = Settings.CardWidth > 0 ? Px(Settings.CardWidth) : Px(560);
+                    int mh = Settings.CardHeight > 0 ? Px(Settings.CardHeight) : wa.Height / 2;
+                    mw = Math.Min(Math.Max(mw, Px(360)), wa.Width);
+                    mh = Math.Min(Math.Max(mh, Px(420)), wa.Height);
+                    return new Rectangle(Settings.CardX + (shown ? 0 : Px(24)), Settings.CardY, mw, mh);
+                }
+            }
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             int margin = Px(8);
             int w = Settings.CardWidth > 0 ? Px(Settings.CardWidth) : Px(560);
@@ -402,7 +458,7 @@ namespace Pebblet
             Show();
             Activate();
             animTarget = end.X;
-            animStep = Math.Max(1, (start.X - end.X) / 8);
+            animStep = Math.Max(1, (start.X - end.X) / 6);
             anim.Start();
         }
 

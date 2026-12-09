@@ -1,5 +1,5 @@
 // Pebblet for Mac — a small menu-bar shell around https://lapis-lab.github.io/pebblet/
-// Click the pebble in the menu bar (or press ⌥⇧P) and the planner card slides in at the top right.
+// Click the pebble in the menu bar (or press ⌥⇧P) and the planner card slides in (top right by default; drag its top bar to move it).
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 import Cocoa
@@ -65,7 +65,36 @@ final class ResizeHandle: NSView {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+/// The slim bar at the top of the card: hold it to move the card around.
+final class DragBar: NSView {
+    weak var owner: AppDelegate?
+
+    init(owner: AppDelegate) {
+        self.owner = owner
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(calibratedRed: 0.973, green: 0.969, blue: 0.953, alpha: 1).setFill()
+        bounds.fill()
+        let pill = NSRect(x: bounds.midX - 18, y: bounds.midY - 2, width: 36, height: 4)
+        NSColor(calibratedRed: 0.84, green: 0.82, blue: 0.78, alpha: 1).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+
+    override func mouseDown(with event: NSEvent) {
+        owner?.userDragging = true
+        window?.performDrag(with: event)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    var userDragging = false
     var statusItem: NSStatusItem!
     var panel: Panel!
     var webView: WKWebView!
@@ -84,6 +113,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func saveSize() {
         UserDefaults.standard.set(Double(panel.frame.width), forKey: "cardWidth")
         UserDefaults.standard.set(Double(panel.frame.height), forKey: "cardHeight")
+        if UserDefaults.standard.bool(forKey: "moved") { savePlace() }
+    }
+
+    func savePlace() {
+        UserDefaults.standard.set(true, forKey: "moved")
+        UserDefaults.standard.set(Double(panel.frame.minX), forKey: "cardX")
+        UserDefaults.standard.set(Double(panel.frame.maxY), forKey: "cardTop")
+    }
+
+    // Remember where the person dropped the card.
+    func windowDidMove(_ notification: Notification) {
+        if userDragging && shown { savePlace() }
     }
 
     // MARK: launch
@@ -143,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         auto.state = autoHide ? .on : .off
         menu.addItem(auto)
 
-        let reset = NSMenuItem(title: "恢复默认大小", action: #selector(resetSize), keyEquivalent: "")
+        let reset = NSMenuItem(title: "恢复默认大小和位置", action: #selector(resetSize), keyEquivalent: "")
         reset.target = self
         menu.addItem(reset)
 
@@ -168,8 +209,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func toggleAutoHide() { autoHide = !autoHide }
 
     @objc func resetSize() {
-        UserDefaults.standard.removeObject(forKey: "cardWidth")
-        UserDefaults.standard.removeObject(forKey: "cardHeight")
+        for key in ["cardWidth", "cardHeight", "moved", "cardX", "cardTop"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         if shown { panel.setFrame(frame(shown: true), display: true) }
     }
 
@@ -227,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
+        panel.delegate = self
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -241,11 +284,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         container.layer?.cornerRadius = 14
         container.layer?.masksToBounds = true
         container.layer?.backgroundColor = NSColor(calibratedRed: 0.973, green: 0.969, blue: 0.953, alpha: 1).cgColor
+        let bar = DragBar(owner: self)
+        container.addSubview(bar)
         container.addSubview(webView)
         NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: container.topAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 14),
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            webView.topAnchor.constraint(equalTo: container.topAnchor),
+            webView.topAnchor.constraint(equalTo: bar.bottomAnchor),
             webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
         // Drag handles: the card sits top-right, so it grows from its left and bottom edges.
@@ -273,6 +322,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     /// Where the panel sits: on the right edge of the screen the mouse is on.
     func frame(shown: Bool) -> NSRect {
+        let d = UserDefaults.standard
+        if d.bool(forKey: "moved") {
+            // Put the card back where the person left it, if that spot is still on a screen.
+            let x = CGFloat(d.double(forKey: "cardX")), top = CGFloat(d.double(forKey: "cardTop"))
+            let spot = NSPoint(x: x + 40, y: top - 20)
+            if let screen = NSScreen.screens.first(where: { NSMouseInRect(spot, $0.visibleFrame, false) }) {
+                let area = screen.visibleFrame
+                let w = min(max(savedWidth > 0 ? savedWidth : 560, 360), area.width)
+                let h = min(max(savedHeight > 0 ? savedHeight : area.height / 2, 420), area.height)
+                return NSRect(x: x + (shown ? 0 : 24), y: top - h, width: w, height: h)
+            }
+        }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
         let area = screen.visibleFrame
@@ -284,6 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc func showPanel() {
+        userDragging = false
         shown = true
         panel.setFrame(frame(shown: false), display: false)
         panel.alphaValue = 0
@@ -297,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc func hidePanel() {
+        userDragging = false
         shown = false
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.15
