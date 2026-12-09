@@ -33,7 +33,7 @@ final class ResizeHandle: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: edge == .bottom ? .resizeUpDown : .resizeLeftRight)
+        addCursorRect(bounds, cursor: edge == .bottom ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -85,7 +85,7 @@ final class DragBar: NSView {
         NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
     }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: NSCursor.openHand) }
 
     override func mouseDown(with event: NSEvent) {
         owner?.userDragging = true
@@ -209,6 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func toggleAutoHide() { autoHide = !autoHide }
 
     @objc func resetSize() {
+        userDragging = false
         for key in ["cardWidth", "cardHeight", "moved", "cardX", "cardTop"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
