@@ -196,18 +196,14 @@ namespace Pebblet
             Text = "Pebblet";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-            // A thin margin around the page is the frame the person drags to resize the card.
-            Padding = new Padding(5);
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
 
             Deactivate += (s, e) => { if (Settings.AutoHide && IsShown) HidePanel(); };
-            ResizeEnd += (s, e) =>
-            {
-                Settings.CardWidth = (int)Math.Round(Width * 96.0 / DeviceDpi);
-                Settings.CardHeight = (int)Math.Round(Height * 96.0 / DeviceDpi);
-            };
-            MinimumSize = new Size(360, 420);
+            // Drag handles: the card sits bottom-right, so it grows from its left and top edges.
+            AddGrip(1, Cursors.SizeWE);   // left edge
+            AddGrip(2, Cursors.SizeNS);   // top edge
+            AddGrip(3, Cursors.SizeNWSE); // top-left corner
             anim.Tick += AnimTick;
 
             var unused = Handle; // create the window now so the hotkey can be registered
@@ -242,16 +238,74 @@ namespace Pebblet
         {
             if (m.Msg == 0x0312 && m.WParam.ToInt32() == HotKeyId) Toggle();
             base.WndProc(ref m);
-            if (m.Msg == 0x0084) // WM_NCHITTEST: the card sits bottom-right, so it resizes from its left and top edges
+        }
+
+        // ---- resizing by dragging the handles ----
+        readonly System.Collections.Generic.List<Panel> grips = new System.Collections.Generic.List<Panel>();
+        int dragKind;
+        Point dragStart;
+        Rectangle dragBounds;
+
+        void AddGrip(int kind, Cursor cursor)
+        {
+            var g = new Panel { BackColor = BackColor, Cursor = cursor, Tag = kind };
+            g.MouseDown += (s, e) =>
             {
-                long lp = m.LParam.ToInt64();
-                var pt = PointToClient(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)));
-                int grip = Px(8);
-                bool left = pt.X < grip, top = pt.Y < grip;
-                if (left && top) m.Result = (IntPtr)13;      // HTTOPLEFT
-                else if (left) m.Result = (IntPtr)10;        // HTLEFT
-                else if (top) m.Result = (IntPtr)12;         // HTTOP
+                if (e.Button != MouseButtons.Left) return;
+                dragKind = kind;
+                dragStart = Cursor.Position;
+                dragBounds = Bounds;
+                g.Capture = true;
+            };
+            g.MouseMove += (s, e) =>
+            {
+                if (dragKind != kind) return;
+                var p = Cursor.Position;
+                var b = dragBounds;
+                int right = b.Right, bottom = b.Bottom;
+                if (kind != 2)
+                {
+                    int w = Math.Max(Px(360), b.Width - (p.X - dragStart.X));
+                    b.Width = w;
+                    b.X = right - w;
+                }
+                if (kind != 1)
+                {
+                    int h = Math.Max(Px(420), b.Height - (p.Y - dragStart.Y));
+                    b.Height = h;
+                    b.Y = bottom - h;
+                }
+                Bounds = b;
+            };
+            g.MouseUp += (s, e) =>
+            {
+                if (dragKind != kind) return;
+                dragKind = 0;
+                g.Capture = false;
+                Settings.CardWidth = (int)Math.Round(Width * 96.0 / DeviceDpi);
+                Settings.CardHeight = (int)Math.Round(Height * 96.0 / DeviceDpi);
+            };
+            Controls.Add(g);
+            grips.Add(g);
+        }
+
+        void LayoutGrips()
+        {
+            int t = Px(8);
+            foreach (var g in grips)
+            {
+                int kind = (int)g.Tag;
+                if (kind == 1) g.SetBounds(0, 0, t, ClientSize.Height);
+                else if (kind == 2) g.SetBounds(0, 0, ClientSize.Width, t);
+                else g.SetBounds(0, 0, t * 2, t * 2);
+                g.BringToFront();
             }
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            LayoutGrips();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
