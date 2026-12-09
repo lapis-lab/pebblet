@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     var width: CGFloat {
         let w = UserDefaults.standard.double(forKey: "width")
-        return w > 0 ? CGFloat(w) : 420
+        return w > 0 ? CGFloat(w) : 460
     }
 
     // MARK: launch
@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         menu.addItem(auto)
 
         let widthMenu = NSMenu()
-        for (title, w) in [("窄", 360), ("中", 420), ("宽", 520)] {
+        for (title, w) in [("窄", 400), ("中", 460), ("宽", 560)] {
             let item = NSMenuItem(title: title, action: #selector(setWidth(_:)), keyEquivalent: "")
             item.target = self
             item.tag = w

@@ -79,7 +79,7 @@ namespace Pebblet
 
         public static int PanelWidth
         {
-            get { return GetInt("Width", 420); }
+            get { return GetInt("Width", 460); }
             set { SetInt("Width", value); }
         }
 
@@ -132,7 +132,7 @@ namespace Pebblet
 
             var width = new ToolStripMenuItem("宽度");
             string[] names = { "窄", "中", "宽" };
-            int[] sizes = { 360, 420, 520 };
+            int[] sizes = { 400, 460, 560 };
             for (int i = 0; i < sizes.Length; i++)
             {
                 int w = sizes[i];

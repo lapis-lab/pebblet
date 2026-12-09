@@ -41,7 +41,8 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 .tool{height:38px;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:0 10px;font-size:14px;color:var(--mute)}
 .tool[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
 .nav{display:flex;align-items:center;gap:6px;margin:20px 0 4px}
-.nav h1{margin:0;font-size:clamp(22px,6vw,30px);line-height:1.15;font-weight:700;flex:1}
+.nav [hidden]{display:none!important}
+.nav h1{white-space:nowrap;margin:0;font-size:clamp(22px,6vw,30px);line-height:1.15;font-weight:700;flex:1}
 .nav h1 small{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:8px}
 .nav button{width:44px;height:44px;border:1px solid var(--line);background:var(--paper);border-radius:50%;font-size:18px;flex:none;display:grid;place-items:center;padding:0;color:var(--ink)}
 .nav .now{width:auto;border-radius:22px;padding:0 14px;font-size:14px}
@@ -295,7 +296,7 @@ function warnHTML(){
 function weekView(){
   const m=monday(cur),T=today(),d0=pd(m);
   $('#title').innerHTML=`${md(m)} – ${md(shift(m,6))}<small>${d0.getFullYear()}年${d0.getMonth()+1}月 · 周记录</small>`;
-  $('#now').textContent='回到本周';$('#now').style.visibility=m===monday(T)?'hidden':'visible';
+  $('#now').textContent='回到本周';$('#now').hidden=((m===monday(T)?'hidden':'visible')==='hidden');
   const day=i=>{const d=shift(m,i);return cell('周'+WK[pd(d).getDay()],md(d),'d:'+d,list('d',d),d===T?'td':'',d,dueHTML(d))};
   return `<div class="spread"><div class="col">${cell('本周 Inbox','',`w:${m}`,list('w',m),'pv',undefined,m===monday(T)?warnHTML():'')}${day(0)}${day(1)}${day(2)}</div><div class="col">${day(3)}${day(4)}${day(5)}${day(6)}</div></div>`;
 }
@@ -303,7 +304,7 @@ function monthView(){
   const mk=cur.slice(0,7),first=mk+'-01',d0=pd(first),T=today();
   const last=ymd(new Date(d0.getFullYear(),d0.getMonth()+1,0));
   $('#title').innerHTML=`${d0.getMonth()+1}月<small>${d0.getFullYear()}年 · 月记录</small>`;
-  $('#now').textContent='回到本月';$('#now').style.visibility=mk===T.slice(0,7)?'hidden':'visible';
+  $('#now').textContent='回到本月';$('#now').hidden=((mk===T.slice(0,7)?'hidden':'visible')==='hidden');
   let h='<div class="cal">'+'一二三四五六日'.split('').map(c=>`<b>${c}</b>`).join('');
   for(let d=monday(first);d<=last||pd(d).getDay()!==1;d=shift(d,1)){
     const its=S.entries.filter(e=>e.sc==='d'&&e.key===d&&e.k!=='note'&&e.s!=='moved').slice(0,6);
@@ -333,7 +334,7 @@ function projCard(l,T){
 }
 function listsView(){
   const T=today(),all=projs(),fin=l=>l.items.length&&l.items.every(i=>i.done);
-  $('#title').innerHTML=`清单<small>${ltab==='proj'?'大任务拆成小任务，排到不同的日子':'书单之类，想到就记'}</small>`;$('#now').style.visibility='hidden';
+  $('#title').innerHTML=`清单<small>${ltab==='proj'?'大任务拆成小任务，排到不同的日子':'书单之类，想到就记'}</small>`;$('#now').hidden=(('hidden')==='hidden');
   let h=`<div class="seg" role="group" aria-label="清单类型"><button data-a="ltab" data-v="proj" aria-pressed="${ltab==='proj'}">项目 ${all.filter(l=>!fin(l)).length||''}</button><button data-a="ltab" data-v="list" aria-pressed="${ltab==='list'}">清单</button></div>`;
   if(ltab==='proj'){
     const act=all.filter(l=>!fin(l)),done=all.filter(fin);
@@ -386,7 +387,7 @@ function statsView(){
     buckets=Array.from({length:12},(_,i)=>[`${i+1}月`,ymd(new Date(y,i,1)),ymd(new Date(y,i+1,0))]);
   }
   const here=smode==='m'?cur.slice(0,7)===T.slice(0,7):cur.slice(0,4)===T.slice(0,4);
-  $('#now').textContent=smode==='m'?'回到本月':'回到今年';$('#now').style.visibility=here?'hidden':'visible';
+  $('#now').textContent=smode==='m'?'回到本月':'回到今年';$('#now').hidden=((here?'hidden':'visible')==='hidden');
   const c=calc(a,b);
   let h=`<div class="seg" role="group" aria-label="总览范围"><button data-a="smode" data-v="m" aria-pressed="${smode==='m'}">月</button><button data-a="smode" data-v="y" aria-pressed="${smode==='y'}">年</button></div>`;
   h+=`<div class="tiles">
