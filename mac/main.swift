@@ -1,0 +1,336 @@
+// Pebblet for Mac — a small menu-bar shell around https://lapis-lab.github.io/pebblet/
+// Click the pebble in the menu bar (or press ⌥⇧P) and the planner slides in from the right edge.
+// © 2026 Lapis · PolyForm Noncommercial 1.0.0
+
+import Cocoa
+import WebKit
+import Carbon.HIToolbox
+import ServiceManagement
+
+let APP_URL = URL(string: "https://lapis-lab.github.io/pebblet/")!
+
+/// A borderless floating panel that can still take keyboard input.
+final class Panel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    var statusItem: NSStatusItem!
+    var panel: Panel!
+    var webView: WKWebView!
+    var hotKeyRef: EventHotKeyRef?
+    var shown = false
+
+    // MARK: settings
+    var autoHide: Bool {
+        get { UserDefaults.standard.object(forKey: "autoHide") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "autoHide") }
+    }
+    var width: CGFloat {
+        let w = UserDefaults.standard.double(forKey: "width")
+        return w > 0 ? CGFloat(w) : 420
+    }
+
+    // MARK: launch
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setupMainMenu()
+        setupPanel()
+        setupStatusItem()
+        registerHotKey()
+        showPanel()
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if autoHide && shown { hidePanel() }
+    }
+
+    // MARK: menu bar item
+    func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            button.image = pebbleIcon()
+            button.target = self
+            button.action = #selector(statusClicked(_:))
+            _ = button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.toolTip = "Pebblet · 小粒（⌥⇧P）"
+        }
+    }
+
+    func pebbleIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            let path = NSBezierPath(ovalIn: NSRect(x: 1.5, y: 4, width: 15, height: 10.5))
+            NSColor.black.setFill()
+            path.fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    @objc func statusClicked(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        let wantsMenu = event?.type == .rightMouseUp || (event?.modifierFlags.contains(.control) ?? false)
+        if wantsMenu { showMenu() } else { toggle() }
+    }
+
+    func showMenu() {
+        let menu = NSMenu()
+        let open = NSMenuItem(title: shown ? "收起" : "打开", action: #selector(toggle), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
+        let reloadItem = NSMenuItem(title: "刷新页面", action: #selector(reload), keyEquivalent: "")
+        reloadItem.target = self
+        menu.addItem(reloadItem)
+        menu.addItem(.separator())
+
+        let auto = NSMenuItem(title: "点别处时自动收起", action: #selector(toggleAutoHide), keyEquivalent: "")
+        auto.target = self
+        auto.state = autoHide ? .on : .off
+        menu.addItem(auto)
+
+        let widthMenu = NSMenu()
+        for (title, w) in [("窄", 360), ("中", 420), ("宽", 520)] {
+            let item = NSMenuItem(title: title, action: #selector(setWidth(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = w
+            item.state = Int(width) == w ? .on : .off
+            widthMenu.addItem(item)
+        }
+        let widthItem = NSMenuItem(title: "宽度", action: nil, keyEquivalent: "")
+        widthItem.submenu = widthMenu
+        menu.addItem(widthItem)
+
+        if #available(macOS 13.0, *) {
+            let login = NSMenuItem(title: "开机时自动打开", action: #selector(toggleLogin), keyEquivalent: "")
+            login.target = self
+            login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+            menu.addItem(login)
+        }
+
+        menu.addItem(.separator())
+        let hint = NSMenuItem(title: "快捷键：⌥⇧P", action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        menu.addItem(hint)
+        menu.addItem(NSMenuItem(title: "退出 Pebblet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @objc func toggleAutoHide() { autoHide = !autoHide }
+
+    @objc func setWidth(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(Double(sender.tag), forKey: "width")
+        if shown { panel.setFrame(frame(shown: true), display: true) }
+    }
+
+    @objc func toggleLogin() {
+        if #available(macOS 13.0, *) {
+            do {
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                } else {
+                    try SMAppService.mainApp.register()
+                }
+            } catch {
+                NSSound.beep()
+            }
+        }
+    }
+
+    // MARK: app menu (makes ⌘C ⌘V ⌘X ⌘A ⌘Z work inside the page)
+    func setupMainMenu() {
+        let main = NSMenu()
+
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        let reloadItem = NSMenuItem(title: "刷新页面", action: #selector(reload), keyEquivalent: "r")
+        reloadItem.target = self
+        appMenu.addItem(reloadItem)
+        appMenu.addItem(NSMenuItem(title: "退出 Pebblet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+
+        let editItem = NSMenuItem()
+        main.addItem(editItem)
+        let edit = NSMenu(title: "编辑")
+        edit.addItem(NSMenuItem(title: "撤销", action: Selector(("undo:")), keyEquivalent: "z"))
+        edit.addItem(NSMenuItem(title: "重做", action: Selector(("redo:")), keyEquivalent: "Z"))
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+
+        NSApp.mainMenu = main
+    }
+
+    // MARK: the side panel
+    func setupPanel() {
+        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: width, height: 600),
+                      styleMask: [.borderless],
+                      backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = false
+        webView.translatesAutoresizingMaskIntoConstraints = false
+
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.cornerRadius = 14
+        container.layer?.masksToBounds = true
+        container.layer?.backgroundColor = NSColor(calibratedRed: 0.973, green: 0.969, blue: 0.953, alpha: 1).cgColor
+        container.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: container.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        panel.contentView = container
+        webView.load(URLRequest(url: APP_URL))
+    }
+
+    /// Where the panel sits: on the right edge of the screen the mouse is on.
+    func frame(shown: Bool) -> NSRect {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        let area = screen.visibleFrame
+        let margin: CGFloat = 8
+        let x = shown ? area.maxX - width - margin : area.maxX + 4
+        return NSRect(x: x, y: area.minY + margin, width: width, height: area.height - margin * 2)
+    }
+
+    @objc func showPanel() {
+        shown = true
+        panel.setFrame(frame(shown: false), display: false)
+        panel.alphaValue = 0
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            self.panel.animator().setFrame(self.frame(shown: true), display: true)
+            self.panel.animator().alphaValue = 1
+        }
+    }
+
+    @objc func hidePanel() {
+        shown = false
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.15
+            self.panel.animator().setFrame(self.frame(shown: false), display: true)
+            self.panel.animator().alphaValue = 0
+        }, completionHandler: {
+            if !self.shown { self.panel.orderOut(nil) }
+        })
+    }
+
+    @objc func toggle() {
+        if shown { hidePanel() } else { showPanel() }
+    }
+
+    @objc func reload() {
+        webView.load(URLRequest(url: APP_URL, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
+
+    // MARK: global shortcut ⌥⇧P
+    func registerHotKey() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        _ = InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
+            guard let userData = userData else { return noErr }
+            let me = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
+            DispatchQueue.main.async { me.toggle() }
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let id = EventHotKeyID(signature: OSType(0x5042_4C54), id: 1) // "PBLT"
+        _ = RegisterEventHotKey(UInt32(kVK_ANSI_P), UInt32(optionKey | shiftKey), id,
+                                GetApplicationEventTarget(), 0, &hotKeyRef)
+    }
+
+    // MARK: web view behaviour
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download)
+            return
+        }
+        // Links to other sites open in the normal browser.
+        if navigationAction.navigationType == .linkActivated,
+           let url = navigationAction.request.url,
+           url.host != APP_URL.host {
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url { NSWorkspace.shared.open(url) }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let html = """
+        <body style="font-family:-apple-system;background:#f8f7f3;color:#666;display:grid;place-items:center;height:90vh;margin:0">
+        <div style="text-align:center;line-height:1.8">连不上网络<br><small>联网后，右键点菜单栏的小石子 → 刷新页面</small></div></body>
+        """
+        webView.loadHTMLString(html, baseURL: nil)
+    }
+
+    // Choosing a backup file to import.
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let open = NSOpenPanel()
+        open.allowsMultipleSelection = parameters.allowsMultipleSelection
+        open.canChooseDirectories = false
+        open.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        open.begin { result in completionHandler(result == .OK ? open.urls : nil) }
+    }
+
+    // Exported backups go to the Downloads folder.
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        var url = folder.appendingPathComponent(suggestedFilename)
+        var n = 1
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(n)-\(suggestedFilename)")
+            n += 1
+        }
+        completionHandler(url)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        NSSound(named: "Glass")?.play()
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
