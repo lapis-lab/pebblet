@@ -1,0 +1,59 @@
+# Builds Pebblet.app on GitHub's free Mac machine and publishes it on the Releases page.
+name: Build Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mac/**"
+      - ".github/workflows/mac-app.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile (Apple chip + Intel)
+        working-directory: mac
+        run: |
+          set -euo pipefail
+          swiftc -O -swift-version 5 -target arm64-apple-macos12  -o Pebblet-arm64  main.swift
+          swiftc -O -swift-version 5 -target x86_64-apple-macos12 -o Pebblet-x86_64 main.swift
+          lipo -create Pebblet-arm64 Pebblet-x86_64 -output Pebblet
+
+      - name: Make Pebblet.app
+        working-directory: mac
+        run: |
+          set -euo pipefail
+          APP=build/Pebblet.app
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" AppIcon.iconset
+          cp Pebblet "$APP/Contents/MacOS/Pebblet"
+          cp Info.plist "$APP/Contents/Info.plist"
+          for s in 16 32 128 256 512; do
+            sips -z $s $s AppIcon-1024.png --out AppIcon.iconset/icon_${s}x${s}.png >/dev/null
+            d=$((s*2))
+            sips -z $d $d AppIcon-1024.png --out AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+          codesign --force --deep -s - "$APP"
+          (cd build && ditto -c -k --keepParent Pebblet.app ../../Pebblet-mac.zip)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pebblet-mac
+          path: Pebblet-mac.zip
+
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view mac-latest >/dev/null 2>&1; then
+            gh release create mac-latest --prerelease --title "Pebblet for Mac（测试版）" \
+              --notes "下载 Pebblet-mac.zip，安装方法见仓库首页 README 的「Mac 菜单栏版」一节。"
+          fi
+          gh release upload mac-latest Pebblet-mac.zip --clobber
