@@ -1,0 +1,365 @@
+// Pebblet for Windows — a small tray app around https://lapis-lab.github.io/pebblet/
+// Click the pebble in the tray (or press Alt+Shift+P) and the planner slides in from the right edge.
+// © 2026 Lapis · PolyForm Noncommercial 1.0.0
+
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Win32;
+
+namespace Pebblet
+{
+    static class Program
+    {
+        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        [STAThread]
+        static void Main()
+        {
+            bool first;
+            using (var mutex = new Mutex(true, "LapisLab.Pebblet.SingleInstance", out first))
+            {
+                if (!first) return;
+                try
+                {
+                    // Per-monitor DPI awareness v2, so text stays sharp on high-DPI screens.
+                    if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware();
+                }
+                catch
+                {
+                    try { SetProcessDPIAware(); } catch { }
+                }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new TrayApp());
+            }
+        }
+
+        public static void OpenExternal(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }
+    }
+
+    /// Settings live in the registry under HKCU\Software\LapisLab\Pebblet.
+    static class Settings
+    {
+        const string KeyPath = @"Software\LapisLab\Pebblet";
+        const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        static int GetInt(string name, int fallback)
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(KeyPath))
+            {
+                var v = key == null ? null : key.GetValue(name);
+                return v is int ? (int)v : fallback;
+            }
+        }
+
+        static void SetInt(string name, int value)
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(KeyPath))
+            {
+                key.SetValue(name, value, RegistryValueKind.DWord);
+            }
+        }
+
+        public static bool AutoHide
+        {
+            get { return GetInt("AutoHide", 1) != 0; }
+            set { SetInt("AutoHide", value ? 1 : 0); }
+        }
+
+        public static int PanelWidth
+        {
+            get { return GetInt("Width", 420); }
+            set { SetInt("Width", value); }
+        }
+
+        public static bool RunAtLogin
+        {
+            get
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunPath))
+                {
+                    return key != null && key.GetValue("Pebblet") != null;
+                }
+            }
+            set
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(RunPath))
+                {
+                    if (value) key.SetValue("Pebblet", "\"" + Application.ExecutablePath + "\"");
+                    else key.DeleteValue("Pebblet", false);
+                }
+            }
+        }
+    }
+
+    /// The tray icon and its menu.
+    sealed class TrayApp : ApplicationContext
+    {
+        readonly NotifyIcon tray;
+        readonly SidePanel panel;
+
+        public TrayApp()
+        {
+            panel = new SidePanel();
+            tray = new NotifyIcon
+            {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath),
+                Text = "Pebblet · 小粒（Alt+Shift+P）",
+                Visible = true,
+            };
+            tray.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) panel.Toggle(); };
+            tray.ContextMenuStrip = BuildMenu();
+            panel.ShowPanel();
+        }
+
+        ContextMenuStrip BuildMenu()
+        {
+            var menu = new ContextMenuStrip();
+            var open = new ToolStripMenuItem("打开", null, (s, e) => panel.Toggle());
+            var reload = new ToolStripMenuItem("刷新页面", null, (s, e) => panel.Reload());
+            var auto = new ToolStripMenuItem("点别处时自动收起", null, (s, e) => Settings.AutoHide = !Settings.AutoHide);
+
+            var width = new ToolStripMenuItem("宽度");
+            string[] names = { "窄", "中", "宽" };
+            int[] sizes = { 360, 420, 520 };
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                int w = sizes[i];
+                var item = new ToolStripMenuItem(names[i], null, (s, e) => { Settings.PanelWidth = w; panel.ApplyWidth(); });
+                item.Tag = w;
+                width.DropDownItems.Add(item);
+            }
+
+            var login = new ToolStripMenuItem("开机时自动打开", null, (s, e) => Settings.RunAtLogin = !Settings.RunAtLogin);
+            var hint = new ToolStripMenuItem("快捷键：Alt+Shift+P") { Enabled = false };
+            var quit = new ToolStripMenuItem("退出 Pebblet", null, (s, e) => Quit());
+
+            menu.Opening += (s, e) =>
+            {
+                open.Text = panel.IsShown ? "收起" : "打开";
+                auto.Checked = Settings.AutoHide;
+                login.Checked = Settings.RunAtLogin;
+                foreach (ToolStripItem it in width.DropDownItems)
+                {
+                    var mi = it as ToolStripMenuItem;
+                    if (mi != null) mi.Checked = (int)mi.Tag == Settings.PanelWidth;
+                }
+            };
+
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                open, reload, new ToolStripSeparator(),
+                auto, width, login, new ToolStripSeparator(),
+                hint, quit,
+            });
+            return menu;
+        }
+
+        void Quit()
+        {
+            tray.Visible = false;
+            panel.AllowClose();
+            Application.Exit();
+        }
+    }
+
+    /// The panel that slides in from the right edge of the screen.
+    sealed class SidePanel : Form
+    {
+        const string AppUrl = "https://lapis-lab.github.io/pebblet/";
+        const string AppHost = "lapis-lab.github.io";
+        const int HotKeyId = 1;
+
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        readonly WebView2 web;
+        readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 12 };
+        int animTarget, animStep;
+        DateTime lastHidden = DateTime.MinValue;
+        bool allowClose;
+
+        public bool IsShown { get; private set; }
+
+        public SidePanel()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(248, 247, 243);
+            Text = "Pebblet";
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+
+            web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
+            Controls.Add(web);
+
+            Deactivate += (s, e) => { if (Settings.AutoHide && IsShown) HidePanel(); };
+            anim.Tick += AnimTick;
+
+            var unused = Handle; // create the window now so the hotkey can be registered
+            InitWeb();
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ClassStyle |= 0x00020000;  // CS_DROPSHADOW
+                cp.ExStyle |= 0x00000080;     // WS_EX_TOOLWINDOW: keep it out of Alt+Tab
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int round = 2; // Windows 11: rounded corners
+                DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+            }
+            catch { }
+            // Alt + Shift + P, no auto-repeat
+            RegisterHotKey(Handle, HotKeyId, 0x0001 | 0x0004 | 0x4000, (uint)Keys.P);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x0312 && m.WParam.ToInt32() == HotKeyId) Toggle();
+            base.WndProc(ref m);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!allowClose && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                HidePanel();
+                return;
+            }
+            UnregisterHotKey(Handle, HotKeyId);
+            base.OnFormClosing(e);
+        }
+
+        public void AllowClose() { allowClose = true; }
+
+        async void InitWeb()
+        {
+            try
+            {
+                var dataDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pebblet", "WebView2");
+                var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+                await web.EnsureCoreWebView2Async(env);
+                var core = web.CoreWebView2;
+                core.Settings.IsStatusBarEnabled = false;
+
+                // Links to other sites open in the normal browser.
+                core.NewWindowRequested += (s, e) => { e.Handled = true; Program.OpenExternal(e.Uri); };
+                core.NavigationStarting += (s, e) =>
+                {
+                    Uri u;
+                    if (e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out u)
+                        && (u.Scheme == "http" || u.Scheme == "https") && u.Host != AppHost)
+                    {
+                        e.Cancel = true;
+                        Program.OpenExternal(e.Uri);
+                    }
+                };
+                core.NavigationCompleted += (s, e) =>
+                {
+                    var st = e.WebErrorStatus;
+                    if (!e.IsSuccess && (st == CoreWebView2WebErrorStatus.CannotConnect
+                        || st == CoreWebView2WebErrorStatus.HostNameNotResolved
+                        || st == CoreWebView2WebErrorStatus.Disconnected
+                        || st == CoreWebView2WebErrorStatus.Timeout))
+                    {
+                        web.NavigateToString(
+                            "<body style=\"font-family:'Microsoft YaHei UI',sans-serif;background:#f8f7f3;color:#666;" +
+                            "display:grid;place-items:center;height:90vh;margin:0\"><div style=\"text-align:center;line-height:1.8\">" +
+                            "连不上网络<br><small>联网后，右键点托盘里的小石子 → 刷新页面</small></div></body>");
+                    }
+                };
+                web.Source = new Uri(AppUrl);
+            }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                var r = MessageBox.Show(
+                    "Pebblet 需要 Microsoft Edge WebView2 运行库（Windows 10/11 一般已经自带）。\n要现在打开下载页面吗？",
+                    "Pebblet", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (r == DialogResult.Yes) Program.OpenExternal("https://developer.microsoft.com/microsoft-edge/webview2/");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Pebblet 打不开页面：" + ex.Message, "Pebblet", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        public void Reload()
+        {
+            if (web.CoreWebView2 != null) web.CoreWebView2.Navigate(AppUrl);
+        }
+
+        int Px(int v) { return (int)Math.Round(v * DeviceDpi / 96.0); }
+
+        Rectangle TargetBounds(bool shown)
+        {
+            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            int w = Px(Settings.PanelWidth), margin = Px(8);
+            int x = shown ? area.Right - w - margin : area.Right + 2;
+            return new Rectangle(x, area.Top + margin, w, area.Height - margin * 2);
+        }
+
+        public void ShowPanel()
+        {
+            IsShown = true;
+            var end = TargetBounds(true);
+            var start = TargetBounds(false);
+            Bounds = start;
+            Show();
+            Activate();
+            animTarget = end.X;
+            animStep = Math.Max(1, (start.X - end.X) / 8);
+            anim.Start();
+        }
+
+        public void HidePanel()
+        {
+            IsShown = false;
+            lastHidden = DateTime.Now;
+            anim.Stop();
+            Hide();
+        }
+
+        public void Toggle()
+        {
+            if (IsShown) HidePanel();
+            else if ((DateTime.Now - lastHidden).TotalMilliseconds > 300) ShowPanel(); // a tray click right after auto-hide just closes it
+        }
+
+        public void ApplyWidth()
+        {
+            if (IsShown) Bounds = TargetBounds(true);
+        }
+
+        void AnimTick(object sender, EventArgs e)
+        {
+            if (Left - animStep <= animTarget) { Left = animTarget; anim.Stop(); }
+            else Left -= animStep;
+        }
+    }
+}

@@ -60,6 +60,22 @@
 
 需要 macOS 12 或更新，Apple 芯片和 Intel 都可以。
 
+## Windows 托盘版（测试版）
+
+在 Windows 上，Pebblet 可以住在任务栏右下角的托盘里：点一下小石子，它从屏幕右边滑出来。
+
+**下载**：到本仓库的 [Releases](../../releases/tag/win-latest) 下载 `Pebblet-windows.zip`，右键 →「全部解压缩」，得到一个 `Pebblet` 文件夹。把整个文件夹放到你喜欢的位置（比如「文档」），里面的文件不要拆开。
+
+**打开**：双击文件夹里的 `Pebblet.exe`。还没有签名，第一次会弹出「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。
+
+**用法**：
+- 点托盘里的小石子：打开 / 收起；快捷键 **Alt+Shift+P** 也可以
+- 右键点小石子：刷新页面、调宽度、开机自动打开、点别处时自动收起、退出
+- 小石子如果藏在托盘的「^」里，可以把它拖到外面
+- Windows 版的数据和浏览器是分开存的，想打通的话在 ⚙ 设置 → 同步里登录同一个账号
+
+需要 Windows 10 或 11（64 位）。
+
 ## 致谢
 
 灵感来自 Ryder Carroll 的 [Bullet Journal®](https://bulletjournal.com) 方法。Pebblet 是个人做的独立项目，与 Bullet Journal 官方没有关系。
