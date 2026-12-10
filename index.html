@@ -54,6 +54,7 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   <div class="tabs" role="group" aria-label="视图">
     <button data-v="week" aria-pressed="true">周</button><button data-v="month" aria-pressed="false">月</button><button data-v="lists" aria-pressed="false">清单</button><button data-v="stats" aria-pressed="false">总览</button>
   </div>
+  <button class="gear" id="tsrch" aria-label="搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
   <button class="gear" id="tcats" aria-label="设置" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div class="nav" id="nav"><button id="prev" aria-label="上一页"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h1 id="title"></h1><button class="now" id="now">回到本周</button><button id="next" aria-label="下一页"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
@@ -216,6 +217,18 @@ h2{font-size:15px;margin:18px 0 4px}
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;font-size:14px;transition:.25s;max-width:calc(100% - 28px)}
 .toast.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .toast button{border:0;background:var(--paper);color:var(--ink);border-radius:8px;height:36px;padding:0 12px}
+</style>
+<style>
+#tsrch+#tcats{margin-left:0}
+.sres{list-style:none;margin:0;padding:0}
+.sres button{width:100%;display:flex;align-items:flex-start;gap:10px;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;text-align:left;color:var(--ink);font-size:16px;cursor:pointer}
+.sres .sg{flex:none;width:22px;text-align:center;color:var(--mute);line-height:1.5}
+.sres .sg svg{width:16px;height:16px;vertical-align:-2px}
+.sres .st{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.sres small{font-size:12px;color:var(--mute);margin-top:2px}
+.sres mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px}
+.flash{animation:flash 2s ease-out}
+@keyframes flash{0%,35%{background:color-mix(in srgb,var(--acc) 26%,transparent)}100%{background:transparent}}
 </style>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="编辑记录"><div class="sin" id="sin"></div></div>
 <button class="fab" id="fab" type="button" aria-label="新记录">＋</button>
@@ -786,6 +799,73 @@ document.addEventListener('contextmenu',ev=>{if(drag||lp)ev.preventDefault()});
 render();
 initSync();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---- search: type a few characters, in order, gaps allowed ---- */
+const norm=t=>String(t||'').toLowerCase().replace(/\s+/g,'');
+function fuzzy(text,q){ // -> {score, hit:Set of char indexes in text} or null
+  const raw=String(text||''),low=raw.toLowerCase(),idx=[];
+  for(let i=0;i<raw.length;i++)if(!/\s/.test(raw[i]))idx.push(i);
+  const t=idx.map(i=>low[i]).join('');
+  const at=t.indexOf(q);
+  if(at>=0){const hit=new Set();for(let i=0;i<q.length;i++)hit.add(idx[at+i]);return {score:at===0?0:1,hit}}
+  let j=0,first=-1,last=-1;const hit=new Set();
+  for(let i=0;i<t.length&&j<q.length;i++)if(t[i]===q[j]){if(first<0)first=i;last=i;hit.add(idx[i]);j++}
+  if(j<q.length)return null;
+  return {score:2+(last-first+1-q.length)/Math.max(1,t.length),hit};
+}
+const mark=(text,hit)=>[...String(text)].map((ch,i)=>hit.has(i)?`<mark>${esc(ch)}</mark>`:esc(ch)).join('');
+function searchAll(q){
+  const out=[],add=(text,meta,sortKey,go,icon,col)=>{const m=fuzzy(text,q);if(m)out.push({text,meta,sortKey,go,icon,col,...m})};
+  const wd=d=>`${md(d)} 周${WK[pd(d).getDay()]}`;
+  S.entries.forEach(e=>{if(e.s==='moved')return;const c=catOf(e.cat);
+    const meta=e.sc==='d'?wd(e.key):e.sc==='w'?`${md(e.key)} 那周 Inbox`:`${+e.key.slice(5)}月 Inbox`;
+    add(e.t,meta,anchor(e.sc,e.key),{e:e.id},sym(e),c&&e.s==='open'?`var(--c${c.c})`:'')});
+  Object.keys(S.notes).forEach(d=>{if(S.notes[d])add(S.notes[d],`${wd(d)} · 心情备注`,d,{n:d},'✎','')});
+  S.lists.forEach(l=>{const pj=l.kind==='proj',c=pj&&catOf(l.cat);
+    if(pj)add(l.name,l.due?`项目 · ${md(l.due)} 截止`:'项目','',{l:l.id},'！',c?`var(--c${c.c})`:'');
+    else add(l.name,'清单','',{l:l.id},'≡','');
+    l.items.forEach(it=>{if(pj&&it.eid&&S.entries.some(e=>e.id===it.eid))return; // the scheduled task shows up already
+      add(it.t,`${pj?'项目':'清单'} · ${l.name}`,'',{l:l.id,i:it.id},it.done?SYM.done:SYM.box,'')})});
+  return out.sort((a,b)=>a.score-b.score||(b.sortKey>a.sortKey?1:b.sortKey<a.sortKey?-1:0)).slice(0,80);
+}
+let srchQ='',srchRes=[];
+function openSearch(){
+  let s=document.getElementById('srch');
+  if(!s){s=document.createElement('div');s.id='srch';s.className='sheet';s.setAttribute('role','dialog');s.setAttribute('aria-label','搜索');
+    s.innerHTML=`<div class="sin"><div class="shd"><button class="back" data-x="1" aria-label="返回"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>搜索<small>打几个字就行，不用连着</small></h2></div>
+    <input class="txt" id="sq" type="search" style="min-height:0;height:52px" placeholder="比如：搬家、开会、书名…" autocomplete="off" enterkeyhint="search"><div id="sres"></div></div>`;
+    document.body.appendChild(s);
+    s.querySelector('#sq').addEventListener('input',ev=>{srchQ=ev.target.value;showRes()});
+    s.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeSearch()});
+    s.addEventListener('click',ev=>{if(ev.target.closest('[data-x]'))return closeSearch();const r=ev.target.closest('[data-r]');if(r)jumpTo(srchRes[+r.dataset.r].go)});}
+  s.hidden=false;document.body.style.overflow='hidden';
+  const inp=s.querySelector('#sq');inp.value=srchQ;showRes();setTimeout(()=>{inp.focus();inp.select()},30);
+}
+function closeSearch(){const s=document.getElementById('srch');if(s)s.hidden=true;document.body.style.overflow=''}
+function showRes(){
+  const q=norm(srchQ),box=document.getElementById('sres');
+  if(!q){srchRes=[];box.innerHTML='';return}
+  srchRes=searchAll(q);
+  box.innerHTML=srchRes.length?`<p class="lb">${srchRes.length>=80?'前 80 条':srchRes.length+' 条'}</p><ul class="sres">${srchRes.map((r,i)=>`<li><button type="button" data-r="${i}"><span class="sg" style="${r.col?`color:${r.col}`:''}">${r.icon}</span><span class="st"><span>${mark(r.text,r.hit)}</span><small>${esc(r.meta)}</small></span></button></li>`).join('')}</ul>`:'<p class="mt" style="padding:14px 2px">没有找到</p>';
+}
+function flash(sel){
+  requestAnimationFrame(()=>{const el=document.querySelector(sel);if(!el)return;
+    el.scrollIntoView({block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+    setTimeout(()=>el.classList.remove('flash'),2200)});
+}
+function jumpTo(g){
+  closeSearch();showCats=false;$('#tcats').setAttribute('aria-pressed',false);
+  if(g.e){const e=S.entries.find(x=>x.id===g.e);if(!e)return;
+    if(e.sc==='m'){view='month';cur=e.key+'-01'}else{view='week';cur=e.key}
+    render();flash(`#app .it[data-id="${CSS.escape(e.id)}"]`);return}
+  if(g.n){view='week';cur=g.n;render();flash(`#s-${g.n} .ntx`);return}
+  const l=S.lists.find(x=>x.id===g.l);if(!l)return;
+  view='lists';ltab=l.kind==='proj'?'proj':'list';
+  if(l.kind==='proj'&&l.items.length&&l.items.every(i=>i.done))showDone=true;
+  render();
+  flash(g.i?`#app .card[data-l="${CSS.escape(l.id)}"] .it[data-i="${CSS.escape(g.i)}"]`:`#app .card[data-l="${CSS.escape(l.id)}"]`);
+}
+$('#tsrch').addEventListener('click',openSearch);
+document.addEventListener('keydown',ev=>{if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='f'&&!D){ev.preventDefault();openSearch()}});
 }
 
 </script>
