@@ -67,8 +67,20 @@ final class ResizeHandle: NSView {
 }
 
 /// The slim bar at the top of the card: hold it to move the card around.
+/// The pin at its right end keeps the card open when you click somewhere else.
 final class DragBar: NSView {
     weak var owner: AppDelegate?
+
+    var pinRect: NSRect { NSRect(x: bounds.maxX - 30, y: bounds.midY - 8, width: 16, height: 16) }
+
+    static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { r in
+            image.draw(in: r)
+            color.set()
+            r.fill(using: .sourceAtop)
+            return true
+        }
+    }
 
     init(owner: AppDelegate) {
         self.owner = owner
@@ -84,11 +96,28 @@ final class DragBar: NSView {
         let pill = NSRect(x: bounds.midX - 18, y: bounds.midY - 2, width: 36, height: 4)
         NSColor(calibratedRed: 0.84, green: 0.82, blue: 0.78, alpha: 1).setFill()
         NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
+        let pinned = owner?.pinned ?? false
+        if let pin = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: pinned ? "已钉住" : "钉住") {
+            let color = pinned ? NSColor(calibratedRed: 0.30, green: 0.38, blue: 0.45, alpha: 1)
+                               : NSColor(calibratedRed: 0.70, green: 0.68, blue: 0.64, alpha: 1)
+            let size = pin.size, scale = min(14 / size.width, 14 / size.height)
+            let w = size.width * scale, h = size.height * scale
+            let r = pinRect
+            DragBar.tinted(pin, color).draw(in: NSRect(x: r.midX - w / 2, y: r.midY - h / 2, width: w, height: h))
+        }
     }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: NSCursor.openHand) }
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: NSCursor.openHand)
+        addCursorRect(pinRect.insetBy(dx: -4, dy: -3), cursor: NSCursor.pointingHand)
+    }
 
     override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if pinRect.insetBy(dx: -4, dy: -3).contains(p) {
+            owner?.togglePin()
+            return
+        }
         owner?.userDragging = true
         window?.performDrag(with: event)
     }
@@ -111,8 +140,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // MARK: settings
     var autoHide: Bool {
         get { UserDefaults.standard.object(forKey: "autoHide") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "autoHide") }
+        set { UserDefaults.standard.set(newValue, forKey: "autoHide"); dragBar?.needsDisplay = true }
     }
+    /// Pinned = the card stays open when you click somewhere else.
+    var pinned: Bool { !autoHide }
+    weak var dragBar: DragBar?
+
+    @objc func togglePin() { autoHide = !autoHide }
     /// Card size the person dragged to; 0 means the default (560 wide, half the screen tall).
     var savedWidth: CGFloat { CGFloat(UserDefaults.standard.double(forKey: "cardWidth")) }
     var savedHeight: CGFloat { CGFloat(UserDefaults.standard.double(forKey: "cardHeight")) }
@@ -145,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func applicationDidResignActive(_ notification: Notification) {
-        if shown && (autoHide || edgeShown != 0) { hidePanel() }
+        if shown && autoHide { hidePanel() }
     }
 
     // MARK: menu bar item
@@ -187,9 +221,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         menu.addItem(reloadItem)
         menu.addItem(.separator())
 
-        let auto = NSMenuItem(title: "点别处时自动收起", action: #selector(toggleAutoHide), keyEquivalent: "")
+        let auto = NSMenuItem(title: "钉住卡片（点别处不收起）", action: #selector(togglePin), keyEquivalent: "")
         auto.target = self
-        auto.state = autoHide ? .on : .off
+        auto.state = pinned ? .on : .off
         menu.addItem(auto)
 
         let edgeItem = NSMenuItem(title: "鼠标停在屏幕边时划出", action: nil, keyEquivalent: "")
@@ -226,7 +260,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         statusItem.menu = nil
     }
 
-    @objc func toggleAutoHide() { autoHide = !autoHide }
 
     @objc func resetSize() {
         userDragging = false
@@ -351,13 +384,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         container.layer?.masksToBounds = true
         container.layer?.backgroundColor = NSColor(calibratedRed: 0.973, green: 0.969, blue: 0.953, alpha: 1).cgColor
         let bar = DragBar(owner: self)
+        dragBar = bar
         container.addSubview(bar)
         container.addSubview(webView)
         NSLayoutConstraint.activate([
             bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             bar.topAnchor.constraint(equalTo: container.topAnchor),
-            bar.heightAnchor.constraint(equalToConstant: 14),
+            bar.heightAnchor.constraint(equalToConstant: 22),
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             webView.topAnchor.constraint(equalTo: bar.bottomAnchor),

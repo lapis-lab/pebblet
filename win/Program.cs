@@ -149,7 +149,7 @@ namespace Pebblet
             var menu = new ContextMenuStrip();
             var open = new ToolStripMenuItem("打开", null, (s, e) => panel.Toggle());
             var reload = new ToolStripMenuItem("刷新页面", null, (s, e) => panel.Reload());
-            var auto = new ToolStripMenuItem("点别处时自动收起", null, (s, e) => Settings.AutoHide = !Settings.AutoHide);
+            var auto = new ToolStripMenuItem("钉住卡片（点别处不收起）", null, (s, e) => panel.TogglePin());
 
             var edge = new ToolStripMenuItem("鼠标停在屏幕边时划出");
             var edgeItems = new ToolStripMenuItem[3];
@@ -170,7 +170,7 @@ namespace Pebblet
             menu.Opening += (s, e) =>
             {
                 open.Text = panel.IsShown ? "收起" : "打开";
-                auto.Checked = Settings.AutoHide;
+                auto.Checked = !Settings.AutoHide;
                 login.Checked = Settings.RunAtLogin;
                 for (int i = 0; i < 3; i++) edgeItems[i].Checked = Settings.EdgeSide == i;
             };
@@ -204,6 +204,15 @@ namespace Pebblet
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         readonly WebView2 web;
+        readonly Panel bar;
+
+        Rectangle PinRect() { return new Rectangle(bar.Width - Px(34), 0, Px(26), bar.Height); }
+
+        public void TogglePin()
+        {
+            Settings.AutoHide = !Settings.AutoHide;
+            bar.Invalidate();
+        }
         readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 12 };
         readonly System.Windows.Forms.Timer edgeTimer = new System.Windows.Forms.Timer { Interval = 50 };
         int animTarget, animStep;
@@ -227,21 +236,29 @@ namespace Pebblet
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             // A slim bar at the top: hold it to move the card around.
-            var bar = new Panel { Dock = DockStyle.Top, Height = Px(14), BackColor = BackColor, Cursor = Cursors.SizeAll };
+            // The pin at its right end keeps the card open when you click somewhere else.
+            bar = new Panel { Dock = DockStyle.Top, Height = Px(22), BackColor = BackColor, Cursor = Cursors.SizeAll };
             bar.Paint += (s, e) =>
             {
                 int w = Px(36), h = Px(4), x = (bar.Width - w) / 2, y = (bar.Height - h) / 2;
                 using (var brush = new SolidBrush(Color.FromArgb(214, 210, 200)))
                     e.Graphics.FillRectangle(brush, x, y, w, h);
+                bool pinned = !Settings.AutoHide;
+                var color = pinned ? Color.FromArgb(76, 98, 116) : Color.FromArgb(178, 173, 163);
+                // Segoe MDL2 / Fluent icons: E718 = pin, E840 = pinned
+                using (var icons = new Font("Segoe MDL2 Assets", 10f))
+                    TextRenderer.DrawText(e.Graphics, pinned ? "\uE840" : "\uE718", icons, PinRect(), color,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             };
             bar.MouseDown += (s, e) =>
             {
                 if (e.Button != MouseButtons.Left) return;
+                if (PinRect().Contains(e.Location)) { TogglePin(); return; }
                 dragKind = 9; dragStart = Cursor.Position; dragBounds = Bounds; bar.Capture = true;
             };
             bar.MouseMove += (s, e) =>
             {
-                if (dragKind != 9) return;
+                if (dragKind != 9) { bar.Cursor = PinRect().Contains(e.Location) ? Cursors.Hand : Cursors.SizeAll; return; }
                 var p = Cursor.Position;
                 Location = new Point(dragBounds.X + p.X - dragStart.X, dragBounds.Y + p.Y - dragStart.Y);
             };
@@ -257,7 +274,7 @@ namespace Pebblet
             Controls.Add(web);
             web.BringToFront();
 
-            Deactivate += (s, e) => { if (IsShown && (Settings.AutoHide || edgeShown != 0)) HidePanel(); };
+            Deactivate += (s, e) => { if (IsShown && Settings.AutoHide) HidePanel(); };
             // Resize handles on the left edge, the bottom edge and the bottom-left corner (top-right stays put).
             AddGrip(1, Cursors.SizeWE);
             AddGrip(2, Cursors.SizeNS);
@@ -560,7 +577,7 @@ namespace Pebblet
         {
             // Windows may not hand focus to a window that pops up on its own, so also watch for a
             // click outside the card and put it away then.
-            if (IsShown && edgeShown != 0 && Control.MouseButtons != MouseButtons.None
+            if (IsShown && edgeShown != 0 && Settings.AutoHide && Control.MouseButtons != MouseButtons.None
                 && !Bounds.Contains(Cursor.Position) && dragKind == 0)
             {
                 uint pid;
