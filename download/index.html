@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#f6f0e4">
 <link rel="icon" href="../icon-192.png?v=4">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, friendly, a little handmade
    IDEA: a page from the dotted notebook itself
@@ -17,7 +19,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6f0e4,#15171a);--card:light-dark(#fffdf8,#1e2125);--ink:light-dark(#2e3033,#e8e6e1);--mute:light-dark(#857f72,#8f939a);--dot:light-dark(#d9cfbd,#33373d);--line:light-dark(#e6dcc9,#2d3136);--slate:light-dark(#54687a,#8fa6ba);--on:light-dark(#fffdf8,#15171a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px) 0 0/22px 22px;color:var(--ink);font:16px/1.65 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px) 0 0/22px 22px;color:var(--ink);font:16px/1.65 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--slate);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -184,7 +186,7 @@ footer a{color:var(--slate)}
     <div class="cup" aria-hidden="true">🧋</div>
     <div>
       <h2>请小粒喝杯奶茶</h2>
-      <p class="sub" style="margin:4px 0 14px">我要喝红茶玛奇朵去冰三分糖加珍波椰（？<br><small>Pebblet 的基础功能一直免费。如果它帮到了你，请我喝一杯，我会继续把它做好。</small></p>
+      <p class="sub" style="margin:4px 0 14px">我要喝红茶玛奇朵去冰三分糖加珍波椰（？<br><small>Pebblet 免费，以后也会一直免费。如果它帮到了你，请我喝一杯，我会继续把它做好。</small></p>
       <a class="btn main" href="https://afdian.com/a/lapislab" target="_blank" rel="noopener">去爱发电请一杯</a>
     </div>
   </div>
@@ -194,7 +196,7 @@ footer a{color:var(--slate)}
   <h2>常见问题</h2>
   <div class="faq">
     <details><summary>手机上加到主屏幕之后，记录不见了？</summary><p>在 iPhone 上，从主屏幕图标打开的 Pebblet 和在 Safari 里打开的，是两个分开的「本子」，记录不互通。在 ⚙ 设置里登录同步，两边就会一样；或者在原来的地方「导出备份」，再到新地方「导入备份」。</p></details>
-    <details><summary>要钱吗？要注册吗？</summary><p>基础功能一直免费，不注册也能用，记录只存在你自己的设备上。想让手机和电脑同步的话，再在 ⚙ 设置里用邮箱注册一个账号（同步功能目前也免费）。</p></details>
+    <details><summary>要钱吗？要注册吗？</summary><p>完全免费。不注册也能用，记录只存在你自己的设备上。想让手机和电脑同步的话，再在 ⚙ 设置里用邮箱注册一个账号。</p></details>
     <details><summary>我的记录存在哪里？别人能看到吗？</summary><p>不登录的话，记录只存在你这台设备的浏览器或 App 里，不会上传。登录同步后，记录存在 Pebblet 的同步服务器上，每个人只能读写自己的记录，其他用户看不到。换设备、清理浏览器之前，记得在设置里「导出备份」。</p></details>
     <details><summary>电脑版和网页版有什么不一样？</summary><p>功能完全一样，电脑版里装的就是网页版。区别是电脑版住在菜单栏 / 托盘里，随时一点就出来，不用开浏览器。网页版更新了，电脑版也会自动跟着更新。</p></details>
     <details><summary>Mac 提示「已损坏，无法打开」怎么办？</summary><p>打开「终端」，粘贴这一行，回车，再打开一次：<br><code>xattr -dr com.apple.quarantine /Applications/Pebblet.app</code><br>这行命令只是去掉「从网上下载、未验证」的标记。只对你信得过的软件这样做。</p></details>

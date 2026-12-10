@@ -1,5 +1,6 @@
 // Pebblet for Windows — a small tray app around https://lapis-lab.github.io/pebblet/
 // Click the pebble in the tray (or press Alt+Shift+P) and the planner card slides in (bottom right by default; drag its top bar to move it).
+// Optionally it also slides out when the mouse rests on the left or right screen edge.
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 using System;
@@ -95,6 +96,14 @@ namespace Pebblet
         public static int CardX { get { return GetInt("CardX", 0); } set { SetInt("CardX", value); } }
         public static int CardY { get { return GetInt("CardY", 0); } set { SetInt("CardY", value); } }
 
+        /// Slide the card out when the mouse rests on a screen edge: 0 = off, 1 = left, 2 = right.
+        static int edgeSide = -1; // cached: it is read 20 times a second
+        public static int EdgeSide
+        {
+            get { if (edgeSide < 0) edgeSide = GetInt("EdgeSide", 0); return edgeSide; }
+            set { edgeSide = value; SetInt("EdgeSide", value); }
+        }
+
         public static bool RunAtLogin
         {
             get
@@ -142,6 +151,16 @@ namespace Pebblet
             var reload = new ToolStripMenuItem("刷新页面", null, (s, e) => panel.Reload());
             var auto = new ToolStripMenuItem("点别处时自动收起", null, (s, e) => Settings.AutoHide = !Settings.AutoHide);
 
+            var edge = new ToolStripMenuItem("鼠标停在屏幕边时划出");
+            var edgeItems = new ToolStripMenuItem[3];
+            string[] edgeNames = { "关闭", "左边", "右边" };
+            for (int i = 0; i < 3; i++)
+            {
+                int side = i;
+                edgeItems[i] = new ToolStripMenuItem(edgeNames[i], null, (s, e) => Settings.EdgeSide = side);
+                edge.DropDownItems.Add(edgeItems[i]);
+            }
+
             var reset = new ToolStripMenuItem("恢复默认大小和位置", null, (s, e) => { Settings.CardWidth = 0; Settings.CardHeight = 0; Settings.Moved = 0; panel.ApplySize(); });
 
             var login = new ToolStripMenuItem("开机时自动打开", null, (s, e) => Settings.RunAtLogin = !Settings.RunAtLogin);
@@ -153,12 +172,13 @@ namespace Pebblet
                 open.Text = panel.IsShown ? "收起" : "打开";
                 auto.Checked = Settings.AutoHide;
                 login.Checked = Settings.RunAtLogin;
+                for (int i = 0; i < 3; i++) edgeItems[i].Checked = Settings.EdgeSide == i;
             };
 
             menu.Items.AddRange(new ToolStripItem[]
             {
                 open, reload, new ToolStripSeparator(),
-                auto, reset, login, new ToolStripSeparator(),
+                auto, edge, reset, login, new ToolStripSeparator(),
                 hint, quit,
             });
             return menu;
@@ -185,7 +205,12 @@ namespace Pebblet
 
         readonly WebView2 web;
         readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 12 };
+        readonly System.Windows.Forms.Timer edgeTimer = new System.Windows.Forms.Timer { Interval = 50 };
         int animTarget, animStep;
+        int edgeShown;          // 0 = opened normally; 1 / 2 = slid out from the left / right edge
+        Screen edgeScreen;
+        DateTime? dwellStart;
+        bool needLeave;
         DateTime lastHidden = DateTime.MinValue;
         bool allowClose;
 
@@ -232,12 +257,14 @@ namespace Pebblet
             Controls.Add(web);
             web.BringToFront();
 
-            Deactivate += (s, e) => { if (Settings.AutoHide && IsShown) HidePanel(); };
+            Deactivate += (s, e) => { if (IsShown && (Settings.AutoHide || edgeShown != 0)) HidePanel(); };
             // Resize handles on the left edge, the bottom edge and the bottom-left corner (top-right stays put).
             AddGrip(1, Cursors.SizeWE);
             AddGrip(2, Cursors.SizeNS);
             AddGrip(3, Cursors.SizeNESW);
             anim.Tick += AnimTick;
+            edgeTimer.Tick += EdgeTick;
+            edgeTimer.Start();
 
             var unused = Handle; // create the window now so the hotkey can be registered
             InitWeb();
@@ -424,6 +451,20 @@ namespace Pebblet
 
         Rectangle TargetBounds(bool shown)
         {
+            if (edgeShown != 0 && edgeScreen != null)
+            {
+                // Slid out from a screen edge: hug that edge, keep the size the person chose.
+                var wa = edgeScreen.WorkingArea;
+                int m = Px(8);
+                int ew = Settings.CardWidth > 0 ? Px(Settings.CardWidth) : Px(560);
+                int eh = Settings.CardHeight > 0 ? Px(Settings.CardHeight) : wa.Height / 2;
+                ew = Math.Min(Math.Max(ew, Px(360)), wa.Width - m * 2);
+                eh = Math.Min(Math.Max(eh, Px(420)), wa.Height - m * 2);
+                int ey = wa.Bottom - eh - m;
+                if (Settings.Moved == 1) ey = Math.Min(Math.Max(Settings.CardY, wa.Top), wa.Bottom - eh);
+                int ex = edgeShown == 1 ? (shown ? wa.Left : wa.Left - ew) : (shown ? wa.Right - ew : wa.Right);
+                return new Rectangle(ex, ey, ew, eh);
+            }
             if (Settings.Moved == 1)
             {
                 // Put the card back where the person left it, if that spot is still on a screen.
@@ -451,6 +492,12 @@ namespace Pebblet
 
         public void ShowPanel()
         {
+            edgeShown = 0;
+            Reveal();
+        }
+
+        void Reveal()
+        {
             IsShown = true;
             var end = TargetBounds(true);
             var start = TargetBounds(false);
@@ -458,12 +505,14 @@ namespace Pebblet
             Show();
             Activate();
             animTarget = end.X;
-            animStep = Math.Max(1, (start.X - end.X) / 6);
+            animStep = Math.Max(1, Math.Abs(start.X - end.X) / 6);
             anim.Start();
         }
 
         public void HidePanel()
         {
+            if (edgeShown != 0) needLeave = true;
+            edgeShown = 0;
             IsShown = false;
             lastHidden = DateTime.Now;
             anim.Stop();
@@ -483,8 +532,52 @@ namespace Pebblet
 
         void AnimTick(object sender, EventArgs e)
         {
-            if (Left - animStep <= animTarget) { Left = animTarget; anim.Stop(); }
-            else Left -= animStep;
+            int gap = animTarget - Left;
+            if (Math.Abs(gap) <= animStep) { Left = animTarget; anim.Stop(); }
+            else Left += Math.Sign(gap) * animStep;
+        }
+
+        // ---- slide out when the mouse rests on a screen edge ----
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+
+        /// The screen whose left (1) or right (2) edge the mouse is pressed against, or null.
+        static Screen EdgeUnderMouse(int side)
+        {
+            var p = Cursor.Position;
+            var sc = Screen.FromPoint(p);
+            var b = sc.Bounds;
+            bool atEdge = side == 1 ? p.X <= b.Left : p.X >= b.Right - 1;
+            if (!atEdge || p.Y < sc.WorkingArea.Top || p.Y >= sc.WorkingArea.Bottom) return null;
+            // The border between two screens is not an edge: the mouse just passes through it.
+            var beyond = new Point(side == 1 ? b.Left - 3 : b.Right + 2, p.Y);
+            foreach (var other in Screen.AllScreens)
+                if (other.Bounds.Contains(beyond)) return null;
+            return sc;
+        }
+
+        void EdgeTick(object sender, EventArgs e)
+        {
+            // Windows may not hand focus to a window that pops up on its own, so also watch for a
+            // click outside the card and put it away then.
+            if (IsShown && edgeShown != 0 && Control.MouseButtons != MouseButtons.None
+                && !Bounds.Contains(Cursor.Position) && dragKind == 0)
+            {
+                uint pid;
+                GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+                if (pid != (uint)Process.GetCurrentProcess().Id) { HidePanel(); return; }
+            }
+            int side = Settings.EdgeSide;
+            if (side == 0 || IsShown || Control.MouseButtons != MouseButtons.None) { dwellStart = null; return; }
+            var screen = EdgeUnderMouse(side);
+            if (screen == null) { dwellStart = null; needLeave = false; return; }
+            if (needLeave) return;
+            if (dwellStart == null) { dwellStart = DateTime.Now; return; }
+            if ((DateTime.Now - dwellStart.Value).TotalMilliseconds < 300) return;
+            dwellStart = null;
+            edgeShown = side;
+            edgeScreen = screen;
+            Reveal();
         }
     }
 }

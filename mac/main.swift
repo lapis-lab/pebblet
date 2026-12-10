@@ -1,5 +1,6 @@
 // Pebblet for Mac — a small menu-bar shell around https://lapis-lab.github.io/pebblet/
 // Click the pebble in the menu bar (or press ⌥⇧P) and the planner card slides in (top right by default; drag its top bar to move it).
+// Optionally it also slides out when the mouse rests on the left or right screen edge.
 // © 2026 Lapis · PolyForm Noncommercial 1.0.0
 
 import Cocoa
@@ -100,6 +101,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var webView: WKWebView!
     var hotKeyRef: EventHotKeyRef?
     var shown = false
+    /// 0 = opened normally; 1 / 2 = slid out from the left / right screen edge.
+    var edgeShown = 0
+    var edgeScreen: NSScreen?
+    var edgeTimer: Timer?
+    var dwellStart: Date?
+    var needLeave = false
 
     // MARK: settings
     var autoHide: Bool {
@@ -133,11 +140,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         setupPanel()
         setupStatusItem()
         registerHotKey()
+        startEdgeWatch()
         showPanel()
     }
 
     func applicationDidResignActive(_ notification: Notification) {
-        if autoHide && shown { hidePanel() }
+        if shown && (autoHide || edgeShown != 0) { hidePanel() }
     }
 
     // MARK: menu bar item
@@ -183,6 +191,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         auto.target = self
         auto.state = autoHide ? .on : .off
         menu.addItem(auto)
+
+        let edgeItem = NSMenuItem(title: "鼠标停在屏幕边时划出", action: nil, keyEquivalent: "")
+        let edgeMenu = NSMenu()
+        for (tag, title) in [(0, "关闭"), (1, "左边"), (2, "右边")] {
+            let item = NSMenuItem(title: title, action: #selector(pickEdge(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = tag
+            item.state = edgeSide == tag ? .on : .off
+            edgeMenu.addItem(item)
+        }
+        edgeItem.submenu = edgeMenu
+        menu.addItem(edgeItem)
 
         let reset = NSMenuItem(title: "恢复默认大小和位置", action: #selector(resetSize), keyEquivalent: "")
         reset.target = self
@@ -231,6 +251,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     // MARK: app menu (makes ⌘C ⌘V ⌘X ⌘A ⌘Z work inside the page)
+    // MARK: slide out when the mouse rests on a screen edge
+    /// 0 = off, 1 = left edge, 2 = right edge.
+    var edgeSide: Int {
+        get { UserDefaults.standard.integer(forKey: "edgeSide") }
+        set { UserDefaults.standard.set(newValue, forKey: "edgeSide") }
+    }
+
+    @objc func pickEdge(_ sender: NSMenuItem) { edgeSide = sender.tag }
+
+    func startEdgeWatch() {
+        let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.edgeTick() }
+        RunLoop.main.add(t, forMode: .common)
+        edgeTimer = t
+    }
+
+    /// Which screen edge (1 left / 2 right) the mouse is pressed against, if any.
+    func edgeUnderMouse(_ side: Int) -> NSScreen? {
+        let m = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }) else { return nil }
+        let f = screen.frame, v = screen.visibleFrame
+        let atEdge = side == 1 ? m.x <= f.minX + 1 : m.x >= f.maxX - 2
+        guard atEdge, m.y >= v.minY, m.y <= v.maxY else { return nil }
+        // The border between two screens is not an edge: the mouse just passes through it.
+        let beyond = NSPoint(x: side == 1 ? f.minX - 3 : f.maxX + 3, y: m.y)
+        if NSScreen.screens.contains(where: { NSMouseInRect(beyond, $0.frame, false) }) { return nil }
+        return screen
+    }
+
+    func edgeTick() {
+        let side = edgeSide
+        guard side != 0, !shown, NSEvent.pressedMouseButtons == 0 else { dwellStart = nil; return }
+        guard let screen = edgeUnderMouse(side) else { dwellStart = nil; needLeave = false; return }
+        if needLeave { return }
+        if let start = dwellStart {
+            if Date().timeIntervalSince(start) >= 0.3 {
+                dwellStart = nil
+                edgeShown = side
+                edgeScreen = screen
+                reveal()
+            }
+        } else {
+            dwellStart = Date()
+        }
+    }
+
     func setupMainMenu() {
         let main = NSMenu()
 
@@ -324,6 +389,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// Where the panel sits: on the right edge of the screen the mouse is on.
     func frame(shown: Bool) -> NSRect {
         let d = UserDefaults.standard
+        if edgeShown != 0, let screen = edgeScreen ?? NSScreen.main {
+            // Slid out from a screen edge: hug that edge, keep the size the person chose.
+            let area = screen.visibleFrame
+            let margin: CGFloat = 8
+            let w = min(max(savedWidth > 0 ? savedWidth : 560, 360), area.width - margin * 2)
+            let h = min(max(savedHeight > 0 ? savedHeight : area.height / 2, 420), area.height - margin * 2)
+            var top = area.maxY - margin
+            if d.bool(forKey: "moved") { top = min(max(CGFloat(d.double(forKey: "cardTop")), area.minY + h), area.maxY) }
+            let x: CGFloat
+            if edgeShown == 1 { x = shown ? area.minX : area.minX - w }
+            else { x = shown ? area.maxX - w : area.maxX }
+            return NSRect(x: x, y: top - h, width: w, height: h)
+        }
         if d.bool(forKey: "moved") {
             // Put the card back where the person left it, if that spot is still on a screen.
             let x = CGFloat(d.double(forKey: "cardX")), top = CGFloat(d.double(forKey: "cardTop"))
@@ -346,6 +424,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     @objc func showPanel() {
+        edgeShown = 0
+        reveal()
+    }
+
+    func reveal() {
         userDragging = false
         shown = true
         panel.setFrame(frame(shown: false), display: false)
@@ -362,12 +445,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func hidePanel() {
         userDragging = false
         shown = false
+        if edgeShown != 0 { needLeave = true }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.15
             self.panel.animator().setFrame(self.frame(shown: false), display: true)
             self.panel.animator().alphaValue = 0
         }, completionHandler: {
-            if !self.shown { self.panel.orderOut(nil) }
+            if !self.shown {
+                self.panel.orderOut(nil)
+                self.edgeShown = 0
+            }
         })
     }
 
