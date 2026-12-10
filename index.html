@@ -328,7 +328,7 @@ function projCard(l,T){
     const n=l.items.length,k=l.items.filter(i=>i.done).length;
     const soon=l.due&&l.due<=shift(T,7)&&k<n;
     const its=l.items.slice().sort((a,b)=>a.done-b.done);
-    h+=`<section class="card proj" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${k}/${n}</span></h3>${l.due?`<span class="due ${soon?'soon':''}">截止 ${md(l.due)}</span>`:''}<button data-a="pedit" aria-label="编辑项目">✎</button></div><ul>`;
+    h+=`<section class="card proj" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${k}/${n}</span></h3>${l.due?`<span class="due ${soon?'soon':''}">截止 ${md(l.due)}</span>`:''}<button data-a="pedit" aria-label="编辑项目">⋯</button></div><ul>`;
     h+=its.map(i=>{const e=itemDate(i);const lab=e?(e.sc==='d'?md(e.key):e.sc==='w'?md(e.key)+' 那周':+e.key.slice(5)+'月'):'排期';
       return `<li class="it ${i.done?'gone':''}" data-i="${esc(i.id)}"><button class="sg" data-a="ltog" aria-label="勾选">${i.done?SYM.done:SYM.box}</button><div class="tx"><span>${esc(i.t)}</span></div><button class="pd ${e?'set':''}" data-a="psched">${lab}</button><button class="x" data-a="lrm" aria-label="删除">×</button></li>`}).join('');
     h+=`</ul><form class="li-add" data-a="ladd"><input maxlength="200" placeholder="加一个小任务…" aria-label="添加到${esc(l.name)}"><button>添加</button></form></section>`;
@@ -348,7 +348,7 @@ function listsView(){
   }
   S.lists.filter(l=>l.kind!=='proj').forEach(l=>{
     const its=l.items.slice().sort((a,b)=>a.done-b.done);
-    h+=`<section class="card" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${l.items.filter(i=>!i.done).length} 项</span></h3><button data-a="lren" aria-label="重命名">✎</button><button data-a="ldel" aria-label="删除清单">×</button></div><ul>`;
+    h+=`<section class="card" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${l.items.filter(i=>!i.done).length} 项</span></h3><button data-a="lren" aria-label="重命名">⋯</button><button data-a="ldel" aria-label="删除清单">×</button></div><ul>`;
     h+=its.map(i=>`<li class="it ${i.done?'gone':''}" data-i="${esc(i.id)}"><button class="sg" data-a="ltog" aria-label="勾选">${i.done?SYM.done:SYM.box}</button><div class="tx"><span>${esc(i.t)}</span></div><button class="x" data-a="lrm" aria-label="删除">×</button></li>`).join('');
     h+=`</ul><form class="li-add" data-a="ladd"><input maxlength="200" placeholder="加一项…" aria-label="添加到${esc(l.name)}"><button>添加</button></form></section>`;
   });
