@@ -169,6 +169,7 @@ h2{font-size:15px;margin:18px 0 4px}
 .pd{flex:none;align-self:center;border:0;background:var(--soft);border-radius:10px;height:30px;padding:0 10px;font-size:12px;color:var(--mute);white-space:nowrap}
 .pd.set{background:none;color:var(--acc)}
 .card.proj{border-color:var(--ink)}
+.pcat{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;position:relative;top:-2px}
 .newrow{margin-top:12px}
 .dtog{display:block;width:100%;margin-top:18px;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:12px 2px;font-size:14px;color:var(--mute)}.newp{width:100%;height:46px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font-size:15px}
 .tip{margin:18px 0 4px;text-align:center;font-size:13px}.tip a{color:var(--mute);text-decoration:none;border-bottom:1px dashed var(--line)}
@@ -310,7 +311,7 @@ function monthView(){
   let h='<div class="cal">'+'一二三四五六日'.split('').map(c=>`<b>${c}</b>`).join('');
   for(let d=monday(first);d<=last||pd(d).getDay()!==1;d=shift(d,1)){
     const its=S.entries.filter(e=>e.sc==='d'&&e.key===d&&e.k!=='note'&&e.s!=='moved').slice(0,6);
-    h+=`<button data-a="day" data-d="${d}" class="${d.slice(0,7)!==mk?'out':''} ${d===T?'td':''}" aria-label="${md(d)}"><span>${pd(d).getDate()}</span><i>${its.map(e=>{const c=catOf(e.cat);return `<s style="${c?`background:var(--c${c.c})`:''}"></s>`}).join('')}</i></button>`;
+    h+=`<button data-a="day" data-d="${d}" class="${d.slice(0,7)!==mk?'out':''} ${d===T?'td':''}" aria-label="${md(d)}"><span>${pd(d).getDate()}</span><i>${its.map(e=>{const c=catOf(e.cat);return `<s style="background:var(--c${c?c.c:5})"></s>`}).join('')}</i></button>`;
   }
   h+='</div>';
   // month preview sits under the calendar; week previews flow into it
@@ -328,7 +329,7 @@ function projCard(l,T){
     const n=l.items.length,k=l.items.filter(i=>i.done).length;
     const soon=l.due&&l.due<=shift(T,7)&&k<n;
     const its=l.items.slice().sort((a,b)=>a.done-b.done);
-    h+=`<section class="card proj" data-l="${esc(l.id)}"><div class="sh"><h3>${esc(l.name)}<span>${k}/${n}</span></h3>${l.due?`<span class="due ${soon?'soon':''}">截止 ${md(l.due)}</span>`:''}<button data-a="pedit" aria-label="编辑项目">⋯</button></div><ul>`;
+    h+=`<section class="card proj" data-l="${esc(l.id)}"><div class="sh"><h3>${catOf(l.cat)?`<i class="pcat" style="background:var(--c${catOf(l.cat).c})"></i>`:''}${esc(l.name)}<span>${k}/${n}</span></h3>${l.due?`<span class="due ${soon?'soon':''}">截止 ${md(l.due)}</span>`:''}<button data-a="pedit" aria-label="编辑项目">⋯</button></div><ul>`;
     h+=its.map(i=>{const e=itemDate(i);const lab=e?(e.sc==='d'?md(e.key):e.sc==='w'?md(e.key)+' 那周':+e.key.slice(5)+'月'):'排期';
       return `<li class="it ${i.done?'gone':''}" data-i="${esc(i.id)}"><button class="sg" data-a="ltog" aria-label="勾选">${i.done?SYM.done:SYM.box}</button><div class="tx"><span>${esc(i.t)}</span></div><button class="pd ${e?'set':''}" data-a="psched">${lab}</button><button class="x" data-a="lrm" aria-label="删除">×</button></li>`}).join('');
     h+=`</ul><form class="li-add" data-a="ladd"><input maxlength="200" placeholder="加一个小任务…" aria-label="添加到${esc(l.name)}"><button>添加</button></form></section>`;
@@ -551,7 +552,7 @@ let D=null,lastKind='task',lastCat='';
 const where=(sc,key)=>sc==='d'?`周${WK[pd(key).getDay()]} ${md(key)}`:sc==='w'?(key===monday(today())?'本周 Inbox':`${md(key)} 那周 Inbox`):`${+key.slice(5)}月 Inbox`;
 function openNew(t,pick){D={mode:'new',pick:!!pick,t:'',k:lastKind,cat:lastCat,target:t,list:(S.lists.find(l=>l.kind!=='proj')||{}).id||''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
 function openEdit(id){const e=S.entries.find(i=>i.id===id);if(!e)return;D={mode:'edit',id,t:e.t,k:e.k,cat:e.cat||'',s:e.s};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
-function openProj(lid){const l=lid&&S.lists.find(x=>x.id===lid);D={mode:'proj',lid:l?l.id:null,name:l?l.name:'',due:l?l.due||'':''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
+function openProj(lid){const l=lid&&S.lists.find(x=>x.id===lid);D={mode:'proj',lid:l?l.id:null,name:l?l.name:'',due:l?l.due||'':'',cat:l?l.cat||'':''};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
 function openSched(lid,iid){D={mode:'sched',lid,iid,wk:monday(today())};$('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet()}
 function projSheet(){
   const back=`<button class="back" data-a="close" aria-label="返回"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>`;
@@ -559,6 +560,7 @@ function projSheet(){
     const T=today(),sun=shift(monday(T),6);
     let h=`<div class="shd">${back}<h2>${D.lid?'编辑项目':'新建项目'}<small>大任务拆成小任务，各自排到不同的日子</small></h2></div>`;
     h+=`<p class="lb">项目名</p><input class="txt" id="pname" style="min-height:0;height:52px" maxlength="40" placeholder="比如：搬家、旅行准备、期末报告" value="${esc(D.name)}">`;
+    h+=`<p class="lb">分类<small style="font-weight:400;color:var(--mute);margin-left:6px">排到日子里的小任务会用这个颜色</small></p><div class="chips">${chip('cat','',!D.cat,'不分类')}${S.cats.map(c=>chip('cat',c.id,D.cat===c.id,`<i style="background:var(--c${c.c})"></i>${esc(c.name)}`)).join('')}</div>`;
     h+=`<p class="lb">截止日期${D.due?`：${md(D.due)} 周${WK[pd(D.due).getDay()]}`:'（不设也可以）'}</p><div class="chips" style="align-items:center">${chip('pq',sun,D.due===sun,`这周日 ${md(sun)}`)}${chip('pq',shift(sun,7),D.due===shift(sun,7),`下周日 ${md(shift(sun,7))}`)}${D.due?chip('pq','',false,'不设截止'):''}</div>`;
     h+=`<div class="chips" style="align-items:center;margin-top:8px"><input class="sel" type="date" id="pdue" aria-label="截止日期"><button type="button" data-a="pdset">用这个日期</button></div>`;
     h+=`<div class="btns"><button class="go2" data-a="close">取消</button><button class="go" data-a="psave">保存</button></div>`;
@@ -577,7 +579,7 @@ function projSheet(){
 function schedTo(t){
   const l=S.lists.find(x=>x.id===D.lid),it=l&&l.items.find(x=>x.id===D.iid);if(!it)return;
   const [sc,key]=t.split(':'),id=uid();
-  S.entries.push({id,t:it.t,k:'task',s:it.done?'done':'open',cat:'',proj:l.id,pi:it.id,sc,key,at:Date.now()});
+  S.entries.push({id,t:it.t,k:'task',s:it.done?'done':'open',cat:l.cat||'',proj:l.id,pi:it.id,sc,key,at:Date.now()});
   it.eid=id;closeSheet();save();toast(`排到了 ${sc==='d'?md(key):where(sc,key)}`);
 }
 function closeSheet(){D=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
@@ -641,7 +643,8 @@ $('#sheet').addEventListener('click',ev=>{
   if(a==='pq'){D.due=v;renderSheet();return}
   if(a==='pdset'){const v2=$('#pdue').value;if(!v2){toast('先选一个日期');try{$('#pdue').showPicker()}catch(_){$('#pdue').focus()}return}D.due=v2;renderSheet();return}
   if(a==='psave'){const nm=(D.name||'').trim();if(!nm){toast('给项目起个名字吧');$('#pname').focus();return}
-    if(D.lid){const l=S.lists.find(x=>x.id===D.lid);if(l){l.name=nm;l.due=D.due}}else S.lists.unshift({id:uid(),kind:'proj',name:nm,due:D.due,items:[]});
+    if(D.lid){const l=S.lists.find(x=>x.id===D.lid);if(l){const old=l.cat||'';l.name=nm;l.due=D.due;l.cat=D.cat||'';
+      if(old!==l.cat)S.entries.forEach(e=>{if(e.proj===l.id&&(e.cat||'')===old)e.cat=l.cat})}}else S.lists.unshift({id:uid(),kind:'proj',name:nm,due:D.due,cat:D.cat||'',items:[]});
     closeSheet();save();return}
   if(a==='pdel'){const l=S.lists.find(x=>x.id===D.lid);if(l){snap();S.entries.forEach(e=>{if(e.proj===l.id){delete e.proj;delete e.pi}});S.lists=S.lists.filter(x=>x!==l);closeSheet();save();toast(`删除了项目「${l.name}」，排好的任务还留着`)}return}
   if(a==='sday'){schedTo(v);return}
