@@ -198,6 +198,9 @@ h2{font-size:15px;margin:18px 0 4px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button{height:44px;border:1.5px solid var(--line);border-radius:22px;background:var(--paper);padding:0 16px;font-size:15px;display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
 .it .tx .mm{width:13px;height:13px;margin-left:5px;vertical-align:-1px;color:var(--mute);flex:none}
+.ocrrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.ocrb{display:inline-flex;align-items:center;gap:6px;border:1.5px dashed var(--line);background:none;color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.ocrb svg{width:18px;height:18px}.ocrb:disabled{opacity:.5}
 .txt.memo{min-height:90px;font-size:15px}
 .chips button[aria-pressed=true]{border-color:var(--ink);background:light-dark(var(--soft),#3d4045);font-weight:500}
 .chips.kinds{flex-wrap:nowrap;gap:6px}
@@ -608,7 +611,8 @@ function renderSheet(){
   let h=`<div class="shd"><button class="back" data-a="close" aria-label="返回"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>${D.mode==='new'?'新记录':'编辑'}<small>${esc(where(sc,key))}</small></h2></div>`;
   h+=`<p class="lb">类型</p><div class="chips kinds">${KINDS.map(([k,sy,l])=>chip('kind',k,D.k===k,`${sy} ${l}`)).join('')}</div>`;
   h+=`<p class="lb">内容</p><textarea class="txt" id="stxt" maxlength="${D.mode==='new'?4000:200}" placeholder="${D.mode==='new'?'写点什么…（粘贴好几行，就会一行记一条）':'写点什么…'}" aria-label="内容">${esc(D.t)}</textarea>`;
-  if(D.mode==='new')h+=`<p class="mt" id="shint" style="margin:6px 2px 0;font-size:13px">${multiHint()}</p>`;
+  if(D.mode==='new')h+=`<p class="mt" id="shint" style="margin:6px 2px 0;font-size:13px">${multiHint()}</p>
+  <div class="ocrrow"><button type="button" class="ocrb" id="ocrb" data-a="ocr" ${ocrBusy?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.3-2h6l1.3 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>识别图片中的文字</button><select class="sel" id="ocrlang" aria-label="图片里的语言">${OCR_LANGS.map(([v,l])=>`<option value="${v}" ${v===ocrLang?'selected':''}>${l}</option>`).join('')}</select><input type="file" id="ocrf" accept="image/*" hidden></div><p class="mt" id="ocrst" style="margin:4px 2px 0;font-size:13px"></p>`;
   h+=`<p class="lb">备注</p><textarea class="txt memo" id="smemo" maxlength="2000" placeholder="地点、要带的东西、链接…（可以不写）" aria-label="备注">${esc(D.m||'')}</textarea>`;
   h+=`<p class="lb">分类</p><div class="chips">${chip('cat','',!D.cat,'不分类')}${S.cats.map(c=>chip('cat',c.id,D.cat===c.id,`<i style="background:var(--c${c.c})"></i>${esc(c.name)}`)).join('')}</div>`;
   if(D.k==='plus'&&D.mode==='new'&&S.lists.some(l=>l.kind!=='proj'))h+=`<p class="lb">同时加进清单</p><div class="chips">${S.lists.filter(l=>l.kind!=='proj').map(l=>chip('lst',l.id,D.list===l.id,esc(l.name))).join('')}</div>`;
@@ -655,6 +659,8 @@ function addFromSheet(){
 $('#sheet').addEventListener('input',ev=>{if(ev.target.id==='pname'&&D)D.name=ev.target.value;if(ev.target.id==='stxt'||ev.target.id==='smemo')grow(ev.target);if(ev.target.id==='stxt'&&D){D.t=ev.target.value;const h=$('#shint');if(h)h.textContent=multiHint()}if(ev.target.id==='smemo'&&D)D.m=ev.target.value;if(ev.target.id==='mdate')ev.target.dispatchEvent(new Event('change',{bubbles:true}))});
 $('#sheet').addEventListener('change',ev=>{
   if(!D)return;const t=ev.target;
+  if(t.id==='ocrlang'){ocrLang=t.value;try{localStorage.setItem('pebblet.ocrlang',ocrLang)}catch(_){}}
+  if(t.id==='ocrf'){const f=t.files&&t.files[0];t.value='';runOCR(f)}
   if(t.id==='stgt'){D.target=t.value;renderSheet()}
   if(t.id==='sdate'&&t.value){D.target='d:'+t.value;renderSheet()}
   if(t.id==='mdate'&&t.value)$('#mgo').textContent=`移到 ${md(t.value)}`;
@@ -662,6 +668,7 @@ $('#sheet').addEventListener('change',ev=>{
 $('#sheet').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b||!D)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==='close')return closeSheet();
+  if(a==='ocr'){$('#ocrf').click();return}
   if(a==='pick'){D.pick=true;renderSheet();return}
   if(a==='wk'){if(D.mode==='sched'){D.wk=shift(D.wk,+v);renderSheet();return}const e=S.entries.find(i=>i.id===D.id);if(e){D.wk=shift(D.wk||monday(anchor(e.sc,e.key)),+v);renderSheet()}return}
   if(a==='pq'){D.due=v;renderSheet();return}
@@ -882,6 +889,50 @@ function jumpTo(g){
 }
 $('#tsrch').addEventListener('click',openSearch);
 document.addEventListener('keydown',ev=>{if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='f'&&!D){ev.preventDefault();openSearch()}});
+/* ---- read the text in a photo (課表, 通知, 手写笔记…) with Tesseract, bundled under ocr/ ---- */
+const OCR_BASE=new URL('ocr/',location.href).href;
+const OCR_LANGS=[['chi_sim','中文'],['jpn','日文'],['eng','英文'],['chi_sim+eng','中文+英文']];
+let ocrLang=(()=>{try{return localStorage.getItem('pebblet.ocrlang')||'chi_sim'}catch(_){return 'chi_sim'}})();
+let ocrWorker=null,ocrWorkerLang='',ocrBusy=false,ocrLib=null;
+function loadTess(){
+  if(window.Tesseract)return Promise.resolve();
+  return ocrLib||(ocrLib=new Promise((ok,bad)=>{const s=document.createElement('script');s.src=OCR_BASE+'tesseract.min.js';s.onload=ok;s.onerror=()=>{ocrLib=null;bad(new Error('load'))};document.head.appendChild(s)}));
+}
+function ocrStatus(t){const el=$('#ocrst');if(el)el.textContent=t}
+const ocrSteps={'loading tesseract core':'准备识别程序','initializing tesseract':'准备识别程序','loading language traineddata':'下载文字数据（第一次要等一会儿）','initializing api':'准备识别程序','recognizing text':'正在识别'};
+async function shrink(file){ // big phone photos are slow to read: scale them down first
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=url});
+    const k=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+  finally{URL.revokeObjectURL(url)}
+}
+const CJK='\\u3000-\\u30ff\\u3400-\\u9fff\\uff00-\\uffef';
+const tidyOCR=t=>t.replace(new RegExp(`([${CJK}])[ \\t]+(?=[${CJK}0-9])`,'g'),'$1').replace(new RegExp(`([0-9])[ \\t]+(?=[${CJK}])`,'g'),'$1').replace(/[ \t]+\n/g,'\n').replace(/\n{2,}/g,'\n').trim();
+async function runOCR(file){
+  if(ocrBusy||!file)return;ocrBusy=true;const mine=D;
+  const btn=$('#ocrb');if(btn)btn.disabled=true;
+  try{
+    ocrStatus('准备识别程序…');await loadTess();
+    if(!ocrWorker||ocrWorkerLang!==ocrLang){
+      if(ocrWorker){try{await ocrWorker.terminate()}catch(_){}}ocrWorker=null;
+      ocrWorker=await Tesseract.createWorker(ocrLang.split('+'),1,{workerPath:OCR_BASE+'worker.min.js',corePath:OCR_BASE+'core',langPath:OCR_BASE+'lang',workerBlobURL:false,gzip:true,
+        logger:m=>{const s=ocrSteps[m.status];if(s)ocrStatus(m.status==='recognizing text'||m.status==='loading language traineddata'?`${s}… ${Math.round((m.progress||0)*100)}%`:s+'…')}});
+      ocrWorkerLang=ocrLang;
+    }
+    const img=await shrink(file);
+    ocrStatus('正在识别…');
+    const {data}=await ocrWorker.recognize(img);
+    const text=tidyOCR(data.text||'');
+    if(D!==mine)return;
+    if(!text){ocrStatus('没认出文字。换一张清楚点、正着拍的照片试试');return}
+    D.t=(D.t.trim()?D.t.replace(/\s+$/,'')+'\n':'')+text;
+    const ta=$('#stxt');if(ta){ta.value=D.t;grow(ta)}const h=$('#shint');if(h)h.textContent=multiHint();
+    ocrStatus('识别好了。检查一下有没有认错的字，不要的行删掉就行');
+  }catch(err){console.error(err);ocrStatus('识别没成功。可能是网络问题，稍后再试一次');ocrWorker=null}
+  finally{ocrBusy=false;const b=$('#ocrb');if(b)b.disabled=false}
+}
 }
 
 </script>
