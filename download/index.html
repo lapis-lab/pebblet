@@ -14,7 +14,8 @@
    PICTURE: big dot grid with one slate pebble, the app's own mark
    COLOUR and TYPE: cream paper, graphite ink, slate pebble; Noto Sans SC
    LAYOUT: one column; hero, three download cards, steps, small print */
-:root{color-scheme:light dark;--bg:light-dark(#f6f0e4,#15171a);--card:light-dark(#fffdf8,#1e2125);--ink:light-dark(#2e3033,#e8e6e1);--mute:light-dark(#857f72,#8f939a);--dot:light-dark(#d9cfbd,#33373d);--line:light-dark(#e6dcc9,#2d3136);--slate:light-dark(#54687a,#8fa6ba);--on:light-dark(#fffdf8,#15171a)}
+:root{color-scheme:light dark;--bg:#f6f0e4;--card:#fffdf8;--ink:#2e3033;--mute:#857f72;--dot:#d9cfbd;--line:#e6dcc9;--slate:#54687a;--on:#fffdf8}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--card:#1e2125;--ink:#e8e6e1;--mute:#8f939a;--dot:#33373d;--line:#2d3136;--slate:#8fa6ba;--on:#15171a}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px) 0 0/22px 22px;color:var(--ink);font:16px/1.65 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}

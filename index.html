@@ -18,8 +18,9 @@
    PICTURE: the spread itself — week preview + seven days, signifiers in ink
    COLOUR and TYPE: pale paper, graphite ink, four muted category colours; Noto Sans SC
    LAYOUT: one column ≤680px; tabs top, spread, composer pinned bottom */
-:root{color-scheme:light dark;--bg:light-dark(#e7e6e1,#121315);--paper:light-dark(#f8f7f3,#1c1d20);--dot:light-dark(#d3d1ca,#34363b);--ink:light-dark(#2e3033,#e4e3df);--mute:light-dark(#9a9a96,#76777c);--line:light-dark(#e2e0d9,#2c2e32);--soft:light-dark(#efeee8,#25272b);--acc:light-dark(#4c6274,#9cb3c6);
---c0:light-dark(#5f86ad,#89acd0);--c1:light-dark(#8b78ad,#b3a3d3);--c2:light-dark(#6e9a7a,#93c09f);--c3:light-dark(#c08a4a,#ddb07a);--c4:light-dark(#b9696b,#da9294);--c5:light-dark(#6f7378,#a3a7ac)}
+:root{color-scheme:light dark;--bg:#e7e6e1;--paper:#f8f7f3;--dot:#d3d1ca;--ink:#2e3033;--mute:#9a9a96;--line:#e2e0d9;--soft:#efeee8;--acc:#4c6274;--c0:#5f86ad;--c1:#8b78ad;--c2:#6e9a7a;--c3:#c08a4a;--c4:#b9696b;--c5:#6f7378;--sel:var(--soft)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121315;--paper:#1c1d20;--dot:#34363b;--ink:#e4e3df;--mute:#76777c;--line:#2c2e32;--soft:#25272b;--acc:#9cb3c6;--c0:#89acd0;--c1:#b3a3d3;--c2:#93c09f;--c3:#ddb07a;--c4:#da9294;--c5:#a3a7ac;--sel:#3d4045}}
+:root[data-theme=dark]{--bg:#121315;--paper:#1c1d20;--dot:#34363b;--ink:#e4e3df;--mute:#76777c;--line:#2c2e32;--soft:#25272b;--acc:#9cb3c6;--c0:#89acd0;--c1:#b3a3d3;--c2:#93c09f;--c3:#ddb07a;--c4:#da9294;--c5:#a3a7ac;--sel:#3d4045}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -62,10 +63,10 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 
 <style>
 .sec{padding:12px 0 6px;border-top:1px solid var(--line)}
-.sec.pv{border:1px solid var(--line);border-radius:14px;padding:10px 12px 8px;background:color-mix(in srgb,var(--paper) 70%,transparent);margin:8px 0 14px}
+.sec.pv{border:1px solid var(--line);border-radius:14px;padding:10px 12px 8px;background:var(--paper);background:color-mix(in srgb,var(--paper) 70%,transparent);margin:8px 0 14px}
 .spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 .col{display:flex;flex-direction:column;gap:8px}
-.spread .sec,.spread .sec.pv{margin:0;border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px;min-height:64px;background:color-mix(in srgb,var(--paper) 75%,transparent)}
+.spread .sec,.spread .sec.pv{margin:0;border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px;min-height:64px;background:var(--paper);background:color-mix(in srgb,var(--paper) 75%,transparent)}
 .spread .sec.pv{border-style:dashed}
 .spread .sec.td{border-color:var(--acc);border-width:1.5px}
 .sh{display:flex;align-items:center;gap:4px}
@@ -119,7 +120,7 @@ ul{list-style:none;margin:0;padding:0}
 .seg button{border:0;background:none;height:34px;padding:0 18px;border-radius:8px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:8px}
-.tile{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--paper) 80%,transparent);display:flex;flex-direction:column}
+.tile{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--paper);background:color-mix(in srgb,var(--paper) 80%,transparent);display:flex;flex-direction:column}
 .tile b{font-size:clamp(26px,7vw,34px);line-height:1.1;font-variant-numeric:tabular-nums}
 .tile span{font-size:14px}.tile small{font-size:12px;color:var(--mute)}
 .tile.big{grid-column:1/-1;border-color:var(--ink)}.tile.big b{font-size:clamp(40px,12vw,56px);color:var(--acc)}
@@ -144,7 +145,7 @@ ul{list-style:none;margin:0;padding:0}
 .cal s{width:6px;height:6px;border-radius:50%;background:var(--c5)}.cal s.x{opacity:.3}
 h2{font-size:15px;margin:18px 0 4px}
 .grp{font-size:13px;color:var(--mute);margin:8px 0 0}
-.card{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:12px 0;background:color-mix(in srgb,var(--paper) 70%,transparent)}
+.card{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:12px 0;background:var(--paper);background:color-mix(in srgb,var(--paper) 70%,transparent)}
 .card .sh h3{font-size:16px}
 .li-add{display:flex;gap:6px;padding:4px 0}
 .li-add input{flex:1;height:40px;border:0;border-bottom:1px dashed var(--line);background:none;font-size:16px;padding:0 4px}
@@ -199,7 +200,7 @@ h2{font-size:15px;margin:18px 0 4px}
 .chips button{height:44px;border:1.5px solid var(--line);border-radius:22px;background:var(--paper);padding:0 16px;font-size:15px;display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
 .it .tx .mm{width:13px;height:13px;margin-left:5px;vertical-align:-1px;color:var(--mute);flex:none}
 .txt.memo{min-height:90px;font-size:15px}
-.chips button[aria-pressed=true]{border-color:var(--ink);background:light-dark(var(--soft),#3d4045);font-weight:500}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--sel);font-weight:500}
 .chips.kinds{flex-wrap:nowrap;gap:6px}
 .chips.kinds button{flex:1 1 auto;height:36px;padding:0 8px;font-size:14px;gap:4px;justify-content:center;white-space:nowrap;border-radius:18px}
 .chips.kinds svg{width:12px;height:12px}
@@ -228,9 +229,9 @@ h2{font-size:15px;margin:18px 0 4px}
 .sres .sg svg{width:16px;height:16px;vertical-align:-2px}
 .sres .st{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .sres small{font-size:12px;color:var(--mute);margin-top:2px}
-.sres mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px}
+.sres mark{background:rgba(76,98,116,.25);background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px}
 .flash{animation:flash 2s ease-out}
-@keyframes flash{0%,35%{background:color-mix(in srgb,var(--acc) 26%,transparent)}100%{background:transparent}}
+@keyframes flash{0%,35%{background:rgba(76,98,116,.25);background:color-mix(in srgb,var(--acc) 26%,transparent)}100%{background:transparent}}
 </style>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="编辑记录"><div class="sin" id="sin"></div></div>
 <button class="fab" id="fab" type="button" aria-label="新记录">＋</button>
